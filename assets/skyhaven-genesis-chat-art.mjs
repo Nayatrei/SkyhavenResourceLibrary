@@ -1,5 +1,5 @@
-import {ltxEdition, chatTabs, renderReview, reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261125-nozoom-inline';
-import {bindClipRejections} from './skyhaven-genesis-chat-rejections.mjs?v=20261125-nozoom-inline';
+import {ltxEdition, chatTabs, renderReview, reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
+import {bindClipRejections} from './skyhaven-genesis-chat-rejections.mjs?v=20261128-series';
 export const CHAT_ART_API='/comfy/skyhaven/api/library/genesis-chat-art';
 const PAGE_SIZE=48;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,8 +13,12 @@ export function filterChatArt(catalog,{kind='characters',pack='',query=''}={}){
     &&words.every(word=>[item.name,item.nameEn,item.packId,item.profileId,catalog.packs[item.packId].name,catalog.packs[item.packId].nameEn].join(' ').toLocaleLowerCase().includes(word)));
 }
 export function createGenesisChatArt({host,fetchJSON,isActive,loadReview=async(edition='')=>{const file=edition===ltxEdition?'genesis-chat-packs-'+ltxEdition+'.json':'genesis-chat-packs.json';const r=await fetch(new URL('../artwork/'+file,import.meta.url),{cache:'no-cache'});if(!r.ok)throw new Error('영상 Pack HTTP '+r.status);return r.json();},getURL=()=>location.href,replaceURL=url=>history.replaceState(null,'',url),navigate=hash=>{location.hash=hash;}}){
-  const editionFor = view => view!=='clip-library' && new URL(getURL()).searchParams.get('edition')===ltxEdition ? ltxEdition : '';
-  let reviewCatalog,reviewSelection='',catalog,pending,kind='characters',pack='',query='',scope='all',page=0,dialog,version=0;
+  function editionFor(view, actor='', series=''){
+    const edition=new URL(getURL()).searchParams.get('edition');
+    const newSeriesEntry=view==='video-pack' && (!actor || series);
+    return view!=='clip-library' && (edition===ltxEdition || (!edition && newSeriesEntry)) ? ltxEdition : '';
+  }
+  let reviewCatalog,reviewSelection='',reviewSeries='',catalog,pending,kind='characters',pack='',query='',scope='all',page=0,dialog,version=0;
   const route=()=>kind==='backgrounds'?'#environments/genesis-chat/backgrounds':'#characters/genesis-chat/characters';
   const heading=()=>`<div class="library-heading"><h1>${kind==='backgrounds'?'GenesisChat 표지·배경':'GenesisChat 원화'}</h1></div>`;
   const picture=(item,lazy=true)=>`<span class="character-art-image">${imageURL(item)?`<img src="${esc(imageURL(item))}" alt="${esc(item.name)}" ${lazy?'loading="lazy"':''} decoding="async">`:'<span>이미지 연결 확인 필요</span>'}</span>`;
@@ -30,7 +34,7 @@ export function createGenesisChatArt({host,fetchJSON,isActive,loadReview=async(e
     host.append(dialog);dialog.showModal();dialog.querySelector('[data-chat-close]').focus({preventScroll:true});
     if(item.kind==='character'){
       const opened=dialog;
-      const edition=editionFor('video-pack');
+      const edition=editionFor('video-pack',item.id);
       Promise.resolve(reviewCatalog && (reviewCatalog.edition || '')===edition ? reviewCatalog : loadReview(edition)).then(result=>{
         if(dialog!==opened || !opened.open)return;
         reviewCatalog=result;
@@ -47,7 +51,7 @@ export function createGenesisChatArt({host,fetchJSON,isActive,loadReview=async(e
     dialog?.remove();dialog=null;
     if(reviewViews.includes(kind)){
       if(reviewCatalog){
-        host.innerHTML=renderReview(reviewCatalog,{view:kind,selectedId:reviewSelection,query,scope,pack,pageURL:getURL()});
+        host.innerHTML=renderReview(reviewCatalog,{view:kind,selectedId:reviewSelection,seriesId:reviewSeries,query,scope,pack,pageURL:getURL()});
         if(kind==='video-pack')bindClipRejections(host,reviewCatalog);
       }
       return;
@@ -58,12 +62,17 @@ export function createGenesisChatArt({host,fetchJSON,isActive,loadReview=async(e
     host.innerHTML=`${heading()}${chatTabs(kind)}<section class="character-art-archive genesis-chat-art" data-kind="${kind}"><div class="catalog-results">${filter}<p class="character-art-results" role="status">${rows.length}개 원화</p></div>${rows.length?'<p class="character-art-source-note">이미지는 GenesisChat 공개 원본에 연결됩니다.</p>':''}<div class="character-art-grid">${rows.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE).map(item=>`<article class="character-art-card"><button type="button" data-chat-art-id="${esc(item.id)}" aria-label="${esc(item.name)} 확대">${picture(item)}<span class="character-art-copy"><small>${kind==='backgrounds'?'표지·배경':esc(catalog.packs[item.packId].name)}</small><strong>${esc(item.name)}</strong><span>${esc(item.nameEn)}</span></span></button></article>`).join('')||'<p class="empty">이 조건에 맞는 원화가 없습니다.</p>'}</div>${pages>1?`<nav class="genesis-chat-pagination" aria-label="원화 페이지"><button type="button" class="button ghost" data-chat-page="previous" ${page===0?'disabled':''}>이전</button><span>${page+1} / ${pages}</span><button type="button" class="button ghost" data-chat-page="next" ${page===pages-1?'disabled':''}>다음</button></nav>`:''}</section>`;
 
   }
-  async function render({search='',view='characters',selectedId='',refresh=false,scope:nextScope=scope}={}){
+  async function render({search='',view='characters',selectedId='',seriesId='',refresh=false,scope:nextScope=scope}={}){
     const current=++version,nextKind=reviewViews.includes(view)?view:view==='backgrounds'?'backgrounds':'characters',nextPack=new URL(getURL()).searchParams.get('chatPack')||'';
     if(reviewViews.includes(nextKind)){
-      dialog?.remove();dialog=null;kind=nextKind;reviewSelection=selectedId;query=search;pack=nextPack;scope=nextScope;
+      dialog?.remove();dialog=null;kind=nextKind;reviewSelection=selectedId;reviewSeries=seriesId;query=search;pack=nextPack;scope=nextScope;
       try{
-        const edition=editionFor(kind);
+        const edition=editionFor(kind,selectedId,seriesId);
+        const url=new URL(getURL());
+        if(kind==='video-pack' && edition===ltxEdition && !url.searchParams.has('edition')){
+          url.searchParams.set('edition',edition);
+          replaceURL(url);
+        }
         if(!reviewCatalog || (reviewCatalog.edition || '')!==edition || refresh){
           host.innerHTML='<p role="status">자료를 읽고 있습니다…</p>';
           const result=await loadReview(edition);if(current!==version || !isActive())return;reviewCatalog=result;
@@ -88,7 +97,7 @@ export function createGenesisChatArt({host,fetchJSON,isActive,loadReview=async(e
     if(!isActive())return;
     const button=event.target.closest('[data-chat-art-id],[data-chat-page],[data-chat-retry]');if(!button)return;
     if(button.hasAttribute('data-chat-art-id'))navigate(route()+'/'+encodeURIComponent(button.dataset.chatArtId));
-    else if(button.hasAttribute('data-chat-retry'))void render({search:query,view:kind,selectedId:reviewSelection,refresh:true});
+    else if(button.hasAttribute('data-chat-retry'))void render({search:query,view:kind,selectedId:reviewSelection,seriesId:reviewSeries,refresh:true});
     else {const direction=button.dataset.chatPage;page+=direction==='next'?1:-1;draw();const target=host.querySelector(`[data-chat-page="${direction}"]`);(target.disabled?host.querySelector(`[data-chat-page="${direction==='next'?'previous':'next'}"]`):target)?.focus({preventScroll:true});}
   });
   host.addEventListener('change',event=>{
