@@ -6,6 +6,14 @@
 
 .genesis-chat-art[data-kind="backgrounds"] .character-art-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}.genesis-chat-art .character-art-copy strong{text-wrap:balance}
 .character-view-tabs:has(+.character-art-archive){margin:0 0 16px}
+.chat-series-list{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 24px}
+.chat-series-list a{display:grid;gap:6px;min-width:10rem;padding:14px 18px;border:1px solid #717961;border-radius:8px;color:#eee8d0;background:#272d23;text-decoration:none}
+.chat-series-list a:hover,.chat-series-list a:focus-visible{border-color:#e9d399}
+.chat-series-list span{font-size:.85rem;color:#c4c5b6}
+.chat-series-path ol{display:flex;align-items:center;flex-wrap:wrap;gap:8px;list-style:none;margin:16px 0;padding:0}
+.chat-series-path li+li::before{content:"›" / "";margin-right:8px;color:#b4b8aa}
+.chat-series-path a{color:#e9d399}.chat-series-path [aria-current]{font-weight:700}
+.chat-review-group-title{margin:16px 0 6px;font-size:1rem}
 .chat-review-actors{margin:0 0 20px}
 .chat-review-actor>header{display:flex;align-items:center;gap:20px;margin-bottom:24px}
 .chat-review-actor>header img{display:block;width:82px;height:110px;object-fit:contain;background:#242820;border-radius:6px}

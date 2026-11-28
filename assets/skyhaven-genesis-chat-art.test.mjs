@@ -165,6 +165,8 @@ test('personal rejection reasons survive navigation, support editing, copying an
   assert.equal(card().querySelector('[data-saved-reason]').textContent,reason);
   assert.equal(host.querySelector('[data-rejection-count]').textContent,'1편');
   await view.render({view:'layers',selectedId:actor.slug});await draw();
+  await view.render({view:'video-pack',seriesId:'three-kingdoms',selectedId:actor.slug});
+  assert.equal(card().querySelector('[data-saved-reason]').textContent,reason);
   assert.equal(form().elements.reason.value,reason);
   submit('소매의 잔상이 남습니다.');
   let copied='';
@@ -295,4 +297,30 @@ test('the six zoom revisions belong to the rejected originals in the dated editi
   assert.deepEqual(seen,expected);
   const legacy=JSON.parse(readFileSync(new URL('../artwork/genesis-chat-packs.json',import.meta.url)));
   assert.doesNotMatch(renderReview(legacy,{view:'video-pack',selectedId:'zhuge-liang'}),/data-review-candidate|줌 수정 6편/);
+});
+
+
+test('the series picker leads to its cast and preserves independent editions and original clip URLs',()=>{
+  const {JSDOM}=createRequire(import.meta.url)('jsdom');
+  const data=JSON.parse(readFileSync(new URL('../artwork/genesis-chat-packs-2026-11-25.json',import.meta.url)));
+  const view='video-pack',seriesId='three-kingdoms',selectedId='zhuge-liang';
+  const render=(options={})=>JSDOM.fragment(renderReview(data,{view,...options}));
+  const choice=render().querySelector('nav[aria-label="작품·시리즈 선택"] a');
+  assert.match(choice.textContent,/삼국지.*10명 · 100편/);
+  assert.equal(choice.getAttribute('href'),'/?edition=2026-11-25#characters/genesis-chat/video-pack/series/three-kingdoms');
+  const member=data.characters.find(actor=>actor.slug===selectedId);
+  data.characters.push({...member,slug:'unregistered',packId:'another-pack'});
+  const cast=render({seriesId});
+  assert.equal(cast.querySelectorAll('.chat-review-actors a').length,10);
+  assert.equal(cast.querySelector('figure[data-state]'),null);
+  const scoped=render({seriesId,selectedId}),old=render({selectedId});
+  assert.equal(scoped.querySelector('.chat-series-path [aria-current]').textContent,'제갈량');
+  assert.equal(scoped.querySelector('nav[aria-label="검토판"] a:not([aria-current])').getAttribute('href'),'/?edition=2026-11-24#characters/genesis-chat/video-pack/series/three-kingdoms/zhuge-liang');
+  for(const card of scoped.querySelectorAll('figure[data-state]')){
+    assert.equal(card.querySelector('video').src,old.querySelector('[data-state="'+card.dataset.state+'"] video').src);
+  }
+  assert.equal(scoped.querySelectorAll('[data-review-candidate]').length,2);
+  assert.equal(render({seriesId,selectedId:'unregistered'}).querySelector('.chat-review-actor'),null);
+  assert.equal(render({seriesId:'unknown'}).querySelector('video'),null);
+  assert.equal(render({query:'empty series name'}).querySelector('nav[aria-label="작품·시리즈 선택"]'),null);
 });

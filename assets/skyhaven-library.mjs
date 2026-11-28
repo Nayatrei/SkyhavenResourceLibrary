@@ -2,8 +2,8 @@ import {factoryCatalog,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=
 import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=20261119-navigation-v1';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
 import {createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=20261119-navigation-v1';
-import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261125-nozoom-inline';
-import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261125-nozoom-inline';
+import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
+import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
 import {createOwnedAssetList} from './skyhaven-owned-assets.mjs?v=20261119-navigation-v1';
 import {commandNavigation} from './skyhaven-command.mjs?v=20261119-navigation-v1';
 import {createEnvironmentView,environmentPacks,defaultEnvironmentPack,environmentSnapshot} from './skyhaven-environments.mjs?v=20261119-navigation-v1';
@@ -385,7 +385,14 @@ async function route(){
   packData=null;
   if(!chatArtRoute())chatArt.hide();
   if(!artRoute())art.hide();
-  if(chatArtRoute()){await chatArt.render({search:state.query,scope:state.scope,view:activeView.split('/')[2],selectedId:parts[3]?decodeURIComponent(parts[3]):''});return;}
+  if(chatArtRoute()){
+    const view=activeView.split('/')[2];
+    const scoped=view==='video-pack' && parts[3]==='series';
+    const seriesId=scoped ? decodeURIComponent(parts[4] || '') : '';
+    const selectedId=decodeURIComponent(parts[scoped ? 5 : 3] || '');
+    await chatArt.render({search:state.query,scope:state.scope,view,seriesId,selectedId});
+    return;
+  }
   if(artRoute()){await art.render({search:state.query,scope:state.scope,selectedId:parts[2]?decodeURIComponent(parts[2]):''});return;}
   if(oldPack){await showPack(oldPack.id);return;}
   if(category==='environments'){
