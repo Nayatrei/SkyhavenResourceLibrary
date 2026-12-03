@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {registeredCharacters,loadRegisteredCharacters,mergeCharacterSources} from './skyhaven-registered-characters.mjs';
+import {registeredCharacters,registeredFileBlob,loadRegisteredCharacters,mergeCharacterSources} from './skyhaven-registered-characters.mjs';
 
 const payload=JSON.parse(await readFile(new URL('../data/registered-characters.json',import.meta.url),'utf8'));
 
@@ -61,4 +61,14 @@ test('load only published registration metadata with an abort deadline and no cr
   const failed=await loadRegisteredCharacters({fetcher:async()=>{throw new DOMException('deadline','TimeoutError');}});
   assert.equal(failed.entities.length,0);
   assert.match(failed.error,/응답 시간 초과/);
+});
+
+test('downloads use anonymous CORS and the owner-pinned SHA rather than navigating to a URL without Origin',async()=>{
+  const file=payload.entities[0].variants[0].model,blob=new Blob(['fixture']);
+  let options;
+  assert.equal(await registeredFileBlob(file,{fetcher:async(url,opts)=>{assert.equal(url,file.url);options=opts;return {ok:true,blob:async()=>blob};}}),blob);
+  assert.equal(options.mode,'cors');assert.equal(options.credentials,'omit');
+  assert.equal(options.integrity,'sha256-'+Buffer.from(file.sourceHash,'hex').toString('base64'));
+  assert.ok(options.signal instanceof AbortSignal);
+  await assert.rejects(registeredFileBlob(file,{fetcher:async()=>({ok:false,status:403})}),/403/);
 });

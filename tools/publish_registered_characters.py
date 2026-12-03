@@ -55,7 +55,7 @@ def build(intake,art_manifest):
         prefix='Character/'+GROUP+'/'+actor+'/V01/SQ/'
         def descriptor(path,relative,source_hash,kind):
             return dict(name=path.name,path=prefix+relative,projectRelativePath=prefix+relative,
-                url=ORIGIN+'/comfy/api/output/@factory/'+quote(prefix+relative,safe='/'),
+                url=ORIGIN+'/api/skyhaven/review-files/'+GROUP+'/'+actor+'/'+source_hash+'/'+('model.glb' if kind=='model' else 'artwork.png'),
                 extension=path.suffix[1:],size=path.stat().st_size,sourceHash=source_hash,kind=kind)
         file=descriptor(model,'05.Delivery/'+model.name,sha,'model')
         image=descriptor(reference,'01.Concept/'+reference.name,art[actor]['sha256'],'image')

@@ -6,9 +6,22 @@ from io import BytesIO
 import json
 from pathlib import Path
 import struct
-import urllib.request
+import subprocess
 
 from PIL import Image
+
+
+def fetch_public(url,limit,origin=''):
+    # The public edge rejects Python-urllib with error 1010. Use the project's
+    # normal Node fetch client; no user-agent impersonation or credentials.
+    script="""const r=await fetch(process.argv[1],{headers:process.argv[3]?{Origin:process.argv[3]}:{},signal:AbortSignal.timeout(45000)});
+process.stderr.write(JSON.stringify({status:r.status,contentType:r.headers.get('content-type'),cors:r.headers.get('access-control-allow-origin')}));
+if(r.status!==200)process.exit(2);
+const bytes=Buffer.from(await r.arrayBuffer());if(bytes.length>Number(process.argv[2]))process.exit(3);process.stdout.write(bytes);"""
+    result=subprocess.run(['node','--input-type=module','-e',script,url,str(limit),origin],capture_output=True,timeout=60)
+    headers=json.loads(result.stderr) if result.stderr.startswith(b'{') else {}
+    if result.returncode:raise ValueError('Public fetch failed: HTTP '+str(headers.get('status','transport error')))
+    return result.stdout,headers
 
 
 def inspect_glb(data):
@@ -43,12 +56,10 @@ def verify(payload,allowlist):
         try:
             owner=expected[file['path']]
             if file['sourceHash']!=owner['sha256']:raise ValueError('Registration differs from owner SHA')
-            request=urllib.request.Request(file['url'],headers={'Origin':'https://skyhaven.genesisframeworks.com'})
-            with urllib.request.urlopen(request,timeout=45) as response:
-                result.update(http=response.status,contentType=response.headers.get('Content-Type'),cors=response.headers.get('Access-Control-Allow-Origin'))
-                if response.status!=200 or result['cors'] not in {'*','https://skyhaven.genesisframeworks.com'}:
-                    raise ValueError('Public browser access/CORS unavailable')
-                data=response.read(owner['bytes']+1)
+            data,headers=fetch_public(file['url'],owner['bytes']+1,'https://skyhaven.genesisframeworks.com')
+            result.update(http=headers['status'],contentType=headers['contentType'],cors=headers['cors'])
+            if result['cors'] not in {'*','https://skyhaven.genesisframeworks.com'}:
+                raise ValueError('Public browser access/CORS unavailable')
             if len(data)!=owner['bytes'] or hashlib.sha256(data).hexdigest()!=owner['sha256']:
                 raise ValueError('Public file size/SHA differs from selected source')
             if owner['role']=='model':result.update(inspect_glb(data))
@@ -70,7 +81,7 @@ if __name__=='__main__':
     parser.add_argument('--output',required=True,type=Path)
     args=parser.parse_args()
     if args.registry.startswith('https://'):
-        with urllib.request.urlopen(args.registry,timeout=15) as response:payload=json.load(response)
+        payload=json.loads(fetch_public(args.registry,2*1024**2)[0])
     else:payload=json.loads(Path(args.registry).read_text(encoding='utf-8-sig'))
     result=verify(payload,json.loads(args.allowlist.read_text(encoding='utf-8-sig')))
     args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')

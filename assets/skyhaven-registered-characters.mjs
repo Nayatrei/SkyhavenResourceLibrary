@@ -12,12 +12,21 @@ export function registeredCharacters(payload){
     if(variant.rig!=='Static'||variant.model?.extension!=='glb'||variant.compatibility?.candidate!==false||variant.factoryFinal||variant.textures?.length||variant.images?.length||entity.cover?.url!==entity.related?.find(f=>f.kind==='image')?.url)throw Error('정적 GLB와 리깅 검수 상태를 구분해야 합니다.');
     for(const file of [variant.model,...entity.related]){
       const url=new URL(file.url),path=decodeURIComponent(url.pathname);
-      const root='/comfy/api/output/@factory/Character/DK4RoyalCourtV2/'+actor+'/V01/SQ/';
-      const allowed=[root+'05.Delivery/'+actor+'_SQ_'+entity.candidate+'_PBR2K.glb',root+'01.Concept/'+actor+'_RoyalCourtV2.png'];
-      if(url.origin!==origin||url.username||url.password||url.search||url.hash||!allowed.includes(path)||!/^[a-f0-9]{64}$/.test(file.sourceHash))throw Error('등록된 모델·원화 파일 경로만 연결할 수 있습니다.');
+      const leaf=file.extension==='glb'?'model.glb':file.extension==='png'?'artwork.png':'';
+      const expected='/api/skyhaven/review-files/DK4RoyalCourtV2/'+actor+'/'+file.sourceHash+'/'+leaf;
+      if(!leaf||url.origin!==origin||url.username||url.password||url.search||url.hash||path!==expected||!/^[a-f0-9]{64}$/.test(file.sourceHash))throw Error('등록된 모델·원화 파일 경로만 연결할 수 있습니다.');
     }
   }
   return payload.entities;
+}
+
+export async function registeredFileBlob(file,{fetcher=globalThis.fetch,signal}={}){
+  const hash=Uint8Array.from(file.sourceHash.match(/../g),byte=>parseInt(byte,16));
+  const response=await fetcher(file.url,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',
+    integrity:'sha256-'+btoa(String.fromCharCode(...hash)),
+    signal:signal?AbortSignal.any([signal,AbortSignal.timeout(120000)]):AbortSignal.timeout(120000)});
+  if(!response.ok)throw Error('등록된 파일 다운로드 실패 · HTTP '+response.status);
+  return response.blob();
 }
 
 export async function loadRegisteredCharacters({fetcher=globalThis.fetch}={}){
