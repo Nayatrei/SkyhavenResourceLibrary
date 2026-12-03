@@ -1,7 +1,7 @@
 import {factoryOrigin} from './skyhaven-factory-finals.mjs';
 
 export const factoryReviewCatalog=factoryOrigin+'/comfy/api/skyhaven/review-characters';
-export const reviewLabel=entity=>'검토 공개 · '+entity.productionVersion+' '+entity.quality;
+export const reviewLabel=entity=>(entity.validationScope==='ta-selected-static-review'?'정적 검토 공개':'검토 공개')+' · '+entity.productionVersion+' '+entity.quality;
 const targets={
   BanditCamp:{version:'V02',names:new Set('Archer Assassin Axefighter Berserker Crossbowman Dualblade Macefighter Shieldbearer Spearfighter Swordsman'.split(' ').map(name=>'Bandit_'+name+'_SD'))},
   Village:{version:'V03',names:new Set('Aldric Bram Elara Finn Garrick Hazel Lyra Mara Rowan Selene Tobin Wren'.split(' '))},
@@ -31,6 +31,8 @@ export function reviewEntities(payload){
     };
     const variants=entity.variants.map(variant=>{
       if(!['fbx','glb'].includes(variant.model?.extension))throw Error('등록된 FBX 또는 GLB 검토 모델이 필요합니다.');
+      const staticReview=entity.validationScope==='ta-selected-static-review';
+      if(staticReview&&variant.rig!=='none')throw Error('정적 검토 공개의 리깅 범위를 확인해 주세요.');
       const model=file(variant.model);
       if(model.materialBindings)model.materialBindings=Object.fromEntries(Object.entries(model.materialBindings).map(([name,binding])=>
         [name,Object.fromEntries(Object.entries(binding).map(([key,value])=>[key,value?.url?file(value):value]))]));
@@ -38,7 +40,7 @@ export function reviewEntities(payload){
         if(!['png','jpg','jpeg','webp','tga'].includes(texture.extension))throw Error('등록된 검토 맵 형식이 아닙니다.');
         return file(texture);
       });
-      return {...variant,model,textures,images:[],thumbnail:null,rig:'unknown',factoryFinal:false,factoryReview:true,reviewCandidate:true,
+      return {...variant,model,textures,images:[],thumbnail:null,rig:staticReview?'Static':'unknown',factoryFinal:false,factoryReview:true,reviewCandidate:true,
         compatibility:{candidate:true,web:'unverified',unity:'unverified',note:reviewLabel(entity)+' · 최종 납품·리깅·Unity·사용자 채택 판정은 별도입니다.'}};
     });
     return {...entity,id:'factory:'+entity.id,origin:'3DFactory review',libraryScope:'remake',factoryFinal:false,factoryReview:true,reviewCandidate:true,

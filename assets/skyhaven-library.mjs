@@ -1,6 +1,6 @@
-import {loadRegisteredCharacters,registeredFileBlob,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=20261203-versions';
-import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-versions';
-import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-versions';
+import {loadRegisteredCharacters,registeredFileBlob,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=20261203-static-review';
+import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
+import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
 import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=20261119-navigation-v1';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
 import {createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=20261119-navigation-v1';
@@ -154,7 +154,7 @@ async function detail(){
     try{
       const {createViewer}=await import('./skyhaven-viewer.mjs?v=20261202-background');if(signal.aborted)return;
       const folder={id:'entity',name:selected.name,files:[variant.model,...variant.textures,...(humanoidMotion(variant)?motions:[])]};
-      const handle=await createViewer({host:$('library-viewer'),file:variant.model,folder,folders:[folder],signal,assignMotions:variant.factoryFinal||variant.factoryReview||humanoidMotion(variant)});
+      const handle=await createViewer({host:$('library-viewer'),file:variant.model,folder,folders:[folder],signal,assignMotions:variant.factoryFinal||variant.factoryReview&&variant.rig!=='Static'||humanoidMotion(variant)});
       if(signal.aborted){handle();return;}viewer=handle;
       if(variant.factoryFinal||variant.factoryReview)variant.webRig=viewer.getMotionRig();
       variant.embeddedClips=viewer.getEmbeddedClips();if(variant.factoryFinal||variant.factoryReview||variant.embeddedClips.length)motionBrowser($('inline-motions'));
