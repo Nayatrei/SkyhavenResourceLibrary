@@ -25,6 +25,14 @@ test('reject wrong identity, version, scope, duplicated candidates and final fee
   const wrongFormat=payload();wrongFormat.entities[0].variants[0].model.extension='glb';assert.throws(()=>reviewEntities(wrongFormat));
 });
 
+test('explicit TA-selected static reviews stay static without implying motion or rig approval',()=>{
+  const p=payload();p.entities[0].validationScope='ta-selected-static-review';p.entities[0].variants[0].rig='none';
+  const [entity]=reviewEntities(p);
+  assert.equal(entity.variants[0].rig,'Static');assert.equal(reviewLabel(entity),'정적 검토 공개 · V03 SQ');
+  assert.equal(entity.variants[0].compatibility.unity,'unverified');
+  p.entities[0].variants[0].rig='Humanoid';assert.throws(()=>reviewEntities(p));
+});
+
 test('reject origin spoofing, credentials, private/final paths and mismatched model or map hashes',()=>{
   for(const url of ['https://3d.genesisframeworks.com.evil.test/api/skyhaven/review-files/x',
     'data:text/plain,model','https://user:secret@3d.genesisframeworks.com'+file().url,
