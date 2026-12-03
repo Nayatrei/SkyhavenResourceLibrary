@@ -71,6 +71,20 @@ test('same-name final remakes retain original cards, IDs, model hashes and sourc
   assert.equal(merged.entities.filter(e=>e.group==='DK4RoyalCourtV2').length,41);
 });
 
+test('two explicit delivery versions preserve both routes alongside the same-name original',async()=>{
+  const {finalEntities,finalLabel}=await import('./skyhaven-factory-finals.mjs');
+  const original={id:'character:Bram',name:'Bram',group:'Village'};
+  const finals=finalEntities({schemaVersion:1,entities:['V01','V03'].map(version=>({
+    id:'fixture-'+version,name:'Bram',group:'Village',category:'characters',productionVersion:version,quality:'SQ',
+    variants:[{model:{extension:'fbx',sourceHash:'fixture-'+version,url:'/comfy/api/skyhaven/files/test/'+version+'.fbx'}}]
+  }))});
+  const merged=mergeCharacterSources({entities:[original]},finals,[]);
+  assert.equal(merged.entities.length,3);
+  for(const entity of [original,...finals])assert.equal(merged.entities.find(e=>e.id===entity.id),entity);
+  assert.deepEqual(finals.map(finalLabel),['최종 FBX · V01 SQ','최종 FBX · V03 SQ']);
+  assert.notEqual(finals[0].variants[0].model.url,finals[1].variants[0].model.url);
+});
+
 test('load only published registration metadata with an abort deadline and no credentials',async()=>{
   let options;
   const loaded=await loadRegisteredCharacters({fetcher:async(url,opts)=>{options=opts;assert.equal(new URL(url).pathname.endsWith('/data/registered-characters.json'),true);return {ok:true,json:async()=>payload};}});

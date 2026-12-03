@@ -37,10 +37,12 @@ export async function loadRegisteredCharacters({fetcher=globalThis.fetch}={}){
   }catch(error){return {entities:[],error:'검토 후보 목록 연결 확인 필요 · '+(['TimeoutError','AbortError'].includes(error.name)?'응답 시간 초과':error.message)};}
 }
 
-export function mergeCharacterSources(catalog,finals,registered){
+export function mergeCharacterSources(catalog,finals,registered,reviews=[]){
   const ids=new Set(registered.map(e=>e.id));
   const selected=new Set(registered.map(e=>e.group+'\0'+e.sourceCharacterId));
   const remainingFinals=finals.filter(e=>!selected.has(e.group+'\0'+e.name));
   const finalIds=new Set(remainingFinals.map(e=>e.id));
-  return {...catalog,entities:[...registered,...remainingFinals,...catalog.entities.filter(e=>!ids.has(e.id)&&!finalIds.has(e.id))]};
+  const remainingReviews=reviews.filter(e=>!ids.has(e.id)&&!finalIds.has(e.id));
+  const reviewIds=new Set(remainingReviews.map(e=>e.id));
+  return {...catalog,entities:[...registered,...remainingFinals,...remainingReviews,...catalog.entities.filter(e=>!ids.has(e.id)&&!finalIds.has(e.id)&&!reviewIds.has(e.id))]};
 }

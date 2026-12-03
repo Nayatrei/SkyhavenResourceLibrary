@@ -6,9 +6,9 @@ export const finalLabel=entity=>'최종 FBX · '+([entity.productionVersion,enti
 // Only the final-only service may publish these records. Never scan the workbench.
 export function finalEntities(payload){
   if(payload?.schemaVersion!==1||!Array.isArray(payload.entities))throw Error('최종 FBX 목록 형식을 확인해 주세요.');
-  const safeURL=value=>{const url=new URL(value,factoryOrigin);if(url.origin!==factoryOrigin||!url.pathname.startsWith('/comfy/api/skyhaven/'))throw Error('최종 FBX 전용 파일 경로가 아닙니다.');return url.href;};
+  const safeURL=value=>{const url=new URL(value,factoryOrigin);if(url.origin!==factoryOrigin||url.username||url.password||url.search||url.hash||!url.pathname.replace(/^\/comfy(?=\/api\/)/,'').startsWith('/api/skyhaven/files/'))throw Error('최종 FBX 전용 파일 경로가 아닙니다.');return url.href;};
   return payload.entities.map(entity=>{
-    if(!entity.id||entity.category!=='characters'||!Array.isArray(entity.variants))throw Error('최종 캐릭터 연결을 확인해 주세요.');
+    if(!entity.id||entity.category!=='characters'||!Array.isArray(entity.variants)||(entity.publicationKind&&entity.publicationKind!=='final'))throw Error('최종 캐릭터 연결을 확인해 주세요.');
     const variants=entity.variants.map(v=>{
       if(v.model?.extension!=='fbx'||!v.model.sourceHash)throw Error('최종 FBX와 해시가 필요합니다.');
       const file=f=>({...f,url:safeURL(f.url)});
