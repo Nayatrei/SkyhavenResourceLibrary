@@ -26,6 +26,13 @@ export async function loadHostedDeployment(spec,{base=globalThis.location.href,f
     current.revision+=':uncharted-art-v1:'+spec.unchartedArt.revision;
     current.unchartedArt=spec.unchartedArt;
   }
+  if(spec.dk4Art){
+    const artURL=new URL(spec.dk4Art.catalog,base);
+    artURL.searchParams.set('v',spec.dk4Art.revision);
+    current.routes['/comfy/skyhaven/api/library/dk4-art']=artURL.href;
+    current.revision+=':dk4-art-v1:'+spec.dk4Art.revision;
+    current.dk4Art=spec.dk4Art;
+  }
   return current;
 }
 export function createSourceStatus({origin,fetcher=globalThis.fetch,onChange=()=>{},onCheck=()=>{},timeoutMs=3000}={}){

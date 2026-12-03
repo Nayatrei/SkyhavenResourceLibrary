@@ -41,3 +41,13 @@ git diff --check
 2026-12-02 사용자가 요청한 Uncharted 원화 등록은 기존 Character Art Archive처럼 지정 원화의 복사본을 정적 사이트에 보관합니다. 원본은 수정·이동하지 않습니다. 도구가 `artwork/uncharted/media/<SHA>.<확장자>`, 공개 `artwork/uncharted.json`, `index.html`의 해당 게시 버전만 갱신합니다. 다른 라이브러리·원화·영상 카탈로그는 유지합니다. 새 파일은 덮어쓰지 않으며 입력 SHA 변경이나 충돌은 게시를 중단합니다.
 
 검사 후 일반 PR·main 통합·Pages 배포가 끝나야 사이트에서 보입니다. 새로고침은 게시된 목록을 다시 읽는 기능입니다. 파일을 저장하는 것만으로 자동 업로드하거나 이미지를 생성하지 않습니다. 3D·모션·구매 에셋의 원본 연결 정책은 그대로입니다.
+
+## 2026-12-03 DK 원화와 NPC 검토 분류
+
+상단 자료 범위는 All / Skyhaven / Purchased / Arcturus / Uncharted / DK입니다. Arcturus의 내부 키 `remake`는 기존 북마크 호환을 위해 유지합니다. DK 3D 등록부도 DK 범위로 분류하며 기존 파일/등록부는 바꾸지 않습니다.
+
+`#characters/dk4`는 주인공·동료·적군·NPC·해군·해적·기타의 현행 제작 원화 248명을 보여 줍니다. Actor80–219에 한정한 A74/B25/C41 pill은 제작상 재사용 검토이며 법적 사용 허가나 사용자 채택 등급이 아닙니다. 등급과 역할·세력·검색을 함께 적용하고 36명 단위로 넘깁니다. 인물 확대에서 다른 현행 초상과 전신, 검토 사유 및 원본/열람본 SHA를 확인합니다. 원작 PNG·탈락·과정본은 등록하지 않습니다.
+
+Uncharted는 기존13명과 그 원화23장을 유지하고 A74 범용 역할 후보, 별도 생성된 해군·해적31인을 추가합니다. 일본 수군2인·해적4인은 해당 범용 분류로 찾을 수 있으며 고유 세력 이름이나 인물 설정이 확정됐다는 뜻은 아닙니다. 원작 인물 ID는 `sourceId`로 유지하고 Uncharted의 새 역할 ID와 분리합니다.
+
+동일 publisher에 `projectId: "dk4"`를 주면 `artwork/dk4.json` 및 `dk4Art` 정적 경로를 게시합니다. 새 이미지의 `webOptimized: true`는 **원본 크기 그대로 WebP quality94 열람본**을 만들고 원본 `sourceHash`와 실제 웹 바이트 `mediaHash`를 분리합니다. 원본 파일은 수정하지 않습니다. 열람본은 `artwork/dk4/media/<mediaHash>.webp`를 두 카탈로그가 공유하며 최초 변환 뒤 기존 바이트를 검증해 재사용합니다. 기존 Uncharted 원화의 URL/상태/바이트는 바꾸지 않습니다. `gallery`에는 다른 최종 원화만 등록합니다.

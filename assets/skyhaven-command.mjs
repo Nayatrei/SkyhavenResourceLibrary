@@ -3,7 +3,7 @@ export const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&a
 const libraryMenu=[
   ['characters','캐릭터','helmet',[
     ['characters','3D 캐릭터'],['animations','애니메이션'],['companions','크리처'],
-    ['characters/art','원화'],['characters/genesis-chat/characters','GenesisChat 원화'],['characters/uncharted','Uncharted 원화'],
+    ['characters/art','원화'],['characters/genesis-chat/characters','GenesisChat 원화'],['characters/uncharted','Uncharted 원화'],['characters/dk4','DK 원화'],
   ]],
   ['environments','배경','mountain',[
     ['environments','배경·프랍'],['environments/genesis-chat/backgrounds','GenesisChat 표지·배경'],

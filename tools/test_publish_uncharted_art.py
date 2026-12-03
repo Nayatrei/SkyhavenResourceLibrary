@@ -35,4 +35,20 @@ class PublishUnchartedTests(unittest.TestCase):
         self.data['characters'].append(self.data['characters'][0]);self.write()
         with self.assertRaisesRegex(ValueError,'Duplicate'):publish(self.source,self.site)
 
+    def test_dk_web_delivery_keeps_original_hash_and_review_and_reuses_encoded_files(self):
+        self.data['projectId']='dk4'
+        self.data['characters'][0]['reuseReview']={'grade':'B','legalClearance':False}
+        self.data['characters'][0]['artwork']['cover']['webOptimized']=True
+        self.data['characters'][0]['gallery']=[{'key':'other','label':'Another final',**self.data['characters'][0]['artwork']['cover']}]
+        self.write();before=self.image.read_bytes();result=publish(self.source,self.site)
+        public=json.loads((self.site/'artwork/dk4.json').read_bytes());row=public['characters'][0];art=row['artwork']['cover']
+        self.assertEqual(art['sourceHash'],self.sha)
+        self.assertEqual(hashlib.sha256((self.site/art['url']).read_bytes()).hexdigest(),art['mediaHash'])
+        self.assertEqual(row['reuseReview'],{'grade':'B','legalClearance':False})
+        self.assertEqual(row['gallery'][0]['url'],art['url'])
+        self.assertEqual(result['images'],1)
+        self.assertEqual(self.image.read_bytes(),before)
+        self.assertEqual(publish(self.source,self.site),result)
+        self.assertNotIn('sourcePath',json.dumps(public))
+
 if __name__=='__main__':unittest.main()

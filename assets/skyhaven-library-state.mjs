@@ -1,5 +1,5 @@
 export const humanoidMotion=v=>v?.rig==='Humanoid'||v?.webRig?.humanoid===true;
-export const libraryScopes=[['all','All'],['skyhaven','Skyhaven'],['purchased','Purchased'],['remake','Remake']];
+export const libraryScopes=[['all','All'],['skyhaven','Skyhaven'],['purchased','Purchased'],['remake','Arcturus'],['uncharted','Uncharted'],['dk4','DK']];
 const legacyScopes={skyhaven:'skyhaven',companion:'skyhaven',legends:'skyhaven',shared:'purchased'};
 const arcturus=/^arcturus(?:[ _-]|$)/i;
 const externalOrigins=/POLYGON 색인|AssetOrigin productId|UnrealToUnity prefab catalog|Dekogon ResourceCatalog/i;
@@ -7,6 +7,8 @@ const externalGroups=new Set(['POLYGON','DETAILED','Dekogon','Laya Design','Epic
 const skyhavenArtPacks=new Set(['RoyalCourt','RoyalCourtV2','BanditWeapons','BanditVillage']);
 
 export function assetScope(item) {
+  if(item.game==='dk4'||/(^|:)dk4-/i.test(item.id||'')||/^DK4/i.test(item.group||''))return 'dk4';
+  if(['uncharted','uncharted-chronicle'].includes(item.game))return 'uncharted';
   if(libraryScopes.some(([id])=>id!=='all'&&item.libraryScope===id))return item.libraryScope;
   const path=String(item.resourcePath||item.path||item.root||'').replaceAll('\\','/');
   const segments=path.split('/');
