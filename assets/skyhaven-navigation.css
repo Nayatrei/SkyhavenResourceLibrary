@@ -266,8 +266,8 @@ body.catalog-shell {
   .catalog-header .source-connection-panel { right: -48px; }
   .catalog-controls { display: grid; grid-template-columns: minmax(0, 1fr); }
   #navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scope-filters { display: grid; grid-template-columns: .8fr 1fr 1.2fr 1fr; }
-  .scope-filters button { min-width: 0; padding-inline: 4px; font-size: .8125rem; overflow-wrap: anywhere; }
+  .scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+  .scope-filters button { min-width: 0; padding-inline: 4px; font-size: .8125rem; white-space: nowrap; overflow-wrap: normal; }
   .collection-filter { margin-inline-start: 0; }
   .collection-filter select { flex: 1; max-width: none; }
   .catalog-shell .asset-preview-grid { display: block; }

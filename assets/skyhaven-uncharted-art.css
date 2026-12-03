@@ -17,4 +17,23 @@
 .uc-art-dialog form{margin:0}.uc-art-dialog form button{min-height:44px;color:inherit;background:transparent;border:1px solid #797154;border-radius:6px;padding:8px 12px;cursor:pointer}
 .uc-art-dialog .uc-art-pair{grid-template-columns:repeat(2,minmax(0,1fr));padding:0}
 .uc-art-dialog code{overflow-wrap:anywhere}
+.uc-art-pair[data-single=true]{grid-template-columns:minmax(0,1fr)}
+.uc-art-pair[data-single=true] figure{width:min(100%,280px);margin:auto}
+.dk4-art .character-art-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr))}
+.dk4-art .uc-art-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dk4-art .uc-art-pair[data-single=true]{grid-template-columns:minmax(0,1fr)}
+.dk4-art [data-art-mode=cover] .character-art-image{aspect-ratio:4/5}
+.uc-grade-filters button,.uc-review-badge{border-radius:999px}
+.uc-grade-filters button{min-height:44px;display:flex;gap:10px;align-items:center}
+.uc-grade-filters button span{font-size:12px;opacity:.8}
+.character-art-copy .uc-review-badge,.uc-review-badge{display:inline-block;align-self:start;font-size:12px;line-height:1.5;padding:4px 10px;border:1px solid #596b58;color:#d9e9c8;background:#263c30}
+.uc-review-badge[data-grade=B]{border-color:#a78c4f;color:#f3dfaa;background:#403720}
+.uc-review-badge[data-grade=C]{border-color:#936c64;color:#f0c4b7;background:#3c2927}
+.uc-review-detail{margin:20px 0;padding:16px;border:1px solid #62644c;border-radius:8px}
+.uc-review-detail h3{margin:0}.uc-review-detail small{color:#c2c2ac}
+.uc-final-gallery{margin:20px 0}.uc-final-gallery summary{padding:12px 0;cursor:pointer}
+.uc-art-pagination{display:flex;justify-content:center;align-items:center;gap:18px;margin:26px 0 0}
+.uc-art-pagination button{min-height:44px;padding:10px 18px;border:1px solid #797154;border-radius:7px;background:#252d26;color:#eee9d7;cursor:pointer}
+.uc-art-pagination button:disabled{opacity:.45;cursor:default}
+.uc-grade-filters button:focus-visible,.uc-art-pagination button:focus-visible{outline:2px solid #e5ce86;outline-offset:3px}
 @media(max-width:600px){.uncharted-art .character-art-grid{grid-template-columns:minmax(0,1fr)}.uc-art-filters label{flex:1 1 140px;min-width:0}.uc-art-pair{gap:10px}.uc-art-dialog .uc-art-pair{grid-template-columns:minmax(0,1fr)}}

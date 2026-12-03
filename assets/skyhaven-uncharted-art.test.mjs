@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
-import {createUnchartedArt,filterUncharted,unchartedState,unchartedMediaURL,UNCHARTED_API} from './skyhaven-uncharted-art.mjs';
+import {createUnchartedArt,filterUncharted,unchartedState,unchartedMediaURL,UNCHARTED_API,DK4_API} from './skyhaven-uncharted-art.mjs';
+import {libraryScopes,assetScope,readState} from './skyhaven-library-state.mjs';
 import {commandNavigation} from './skyhaven-command.mjs';
 
 const published=JSON.parse(readFileSync(new URL('../artwork/uncharted.json',import.meta.url)));
@@ -46,7 +47,7 @@ test('media and filter URLs reject unregistered paths and restore valid choices'
   assert.equal(unchartedMediaURL(art,'https://site.example/library/'),'https://site.example/library/'+art.url);
   for(const url of ['javascript:alert(1)','https://other.example/a.png','artwork/uncharted/media/../../private.png'])assert.equal(unchartedMediaURL({...art,url}), '');
   assert.equal(unchartedMediaURL({...art,sourceHash:'f'.repeat(64)}),'');
-  assert.deepEqual(unchartedState(catalog,'https://site.example/?ucRole=npc&ucLeader=unknown&ucFaction=../secret&ucView=wrong'),{leader:'',role:'npc',faction:'',mode:'both'});
+  assert.deepEqual(unchartedState(catalog,'https://site.example/?ucRole=npc&ucLeader=unknown&ucFaction=../secret&ucView=wrong'),{leader:'',role:'npc',faction:'',mode:'both',grade:'',page:1});
 });
 test('cover and bust are together by default and missing media stays explicit',async()=>{
   const {host,view}=setup();await view.render();
@@ -85,4 +86,70 @@ test('load failure retries and a stale request cannot replace another view',asyn
   await view.render();assert.ok(host.querySelector('[data-uc-retry]'));await view.render({refresh:true});assert.equal(host.querySelectorAll('[data-uc-character]').length,12);
   let resolve;const waiting=setup(()=>new Promise(done=>{resolve=done;}));const pending=waiting.view.render();waiting.view.hide();waiting.host.innerHTML='<h1>다른 화면</h1>';resolve(catalog);await pending;
   assert.equal(waiting.host.textContent,'다른 화면');
+});
+
+const dkPublished=JSON.parse(readFileSync(new URL('../artwork/dk4.json',import.meta.url)));
+test('DK final archive covers every role and the exact 140 reviewed identities',()=>{
+  assert.equal(dkPublished.characters.length,248);
+  assert.equal(dkPublished.counts.covers,94);
+  assert.equal(new Set(dkPublished.characters.map(p=>p.id)).size,248);
+  assert.deepEqual(Object.fromEntries(['A','B','C'].map(grade=>[grade,filterUncharted(dkPublished,{grade}).length])),{A:74,B:25,C:41});
+  assert.equal(filterUncharted(dkPublished,{scope:'uncharted'}).length,0);
+  assert.equal(filterUncharted(dkPublished,{scope:'dk4'}).length,248);
+  assert.deepEqual(dkPublished.roles.map(role=>role.id),['protagonist','companion','enemy','npc','navy','pirate','other']);
+  const gallery=dkPublished.characters.flatMap(p=>[...Object.values(p.artwork),...(p.gallery||[])]).filter(Boolean);
+  assert.equal(new Set(gallery.map(art=>art.sourceHash)).size,447);
+  assert.ok(gallery.every(art=>unchartedMediaURL(art)&&art.status==='current-web-art'));
+  assert.doesNotMatch(JSON.stringify(dkPublished),/sourcePath|[A-Z]:[\\/]|generated_images|AppData/);
+  assert.equal(dkPublished.characters.find(p=>p.id==='dk4-protagonist-5').reuseReview.actorIndex,194);
+});
+
+test('Uncharted adds A candidates and all naval finals without relabeling B or C as reusable',()=>{
+  assert.equal(published.characters.length,118);
+  const reused=published.characters.filter(p=>p.sourceId?.startsWith('dk4-npcs-'));
+  assert.equal(reused.length,74);
+  assert.ok(reused.every(p=>p.reuseReview.grade==='A'&&p.reuseReview.legalClearance===false));
+  assert.equal(published.characters.filter(p=>p.sourceId?.startsWith('dk4-naval-')).length,31);
+  assert.equal(filterUncharted(published,{faction:'generic-japan-navy'}).length,2);
+  assert.equal(filterUncharted(published,{faction:'generic-japan-pirates'}).length,4);
+  assert.equal(published.characters.filter(p=>p.nameStatus==='임시 역할명 · 독립 설정 전').length,74);
+});
+
+test('Arcturus display keeps legacy bookmarks while DK and Uncharted have separate scopes',()=>{
+  assert.deepEqual(libraryScopes.map(row=>row[1]),['All','Skyhaven','Purchased','Arcturus','Uncharted','DK']);
+  assert.equal(readState('https://site.example/?scope=remake').scope,'remake');
+  assert.equal(readState('https://site.example/?scope=dk4').scope,'dk4');
+  assert.equal(assetScope({id:'character:dk4-protagonist-1',game:'skyhaven',libraryScope:'remake',group:'DK4RoyalCourtV2'}),'dk4');
+  assert.equal(assetScope({group:'Arcturus 2'}),'remake');
+  assert.match(commandNavigation(),/href="#characters\/dk4"/);
+});
+
+test('DK pills, pagination, review details and keyboard focus keep the selected classification',async()=>{
+  const d=new JSDOM('<main></main>',{url:'https://site.example/?scope=dk4#characters/dk4'});
+  d.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  d.window.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new d.window.Event('close'));};
+  d.window.HTMLElement.prototype.scrollIntoView=function(){};
+  const host=d.window.document.querySelector('main');
+  const view=createUnchartedArt({host,project:'dk4',fetchJSON:async path=>{assert.equal(path,DK4_API);return dkPublished;},isActive:()=>true,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url),navigate:hash=>{d.window.location.hash=hash;}});
+  await view.render({scope:'dk4'});
+  assert.equal(host.querySelectorAll('[data-uc-character]').length,36);
+  host.querySelector('[data-uc-page="2"]').click();
+  assert.equal(new URL(d.window.location.href).searchParams.get('dkPage'),'2');
+  assert.equal(d.window.document.activeElement,host.querySelector('.character-art-results'));
+  host.querySelector('[data-uc-grade="B"]').click();
+  assert.equal(host.querySelector('[data-uc-grade="B"]').getAttribute('aria-pressed'),'true');
+  assert.equal(host.querySelectorAll('[data-uc-character]').length,25);
+  assert.equal(new URL(d.window.location.href).searchParams.has('dkPage'),false);
+  assert.equal(new URL(d.window.location.href).searchParams.get('dkGrade'),'B');
+  assert.equal(d.window.document.activeElement.dataset.ucGrade,'B');
+  const trigger=host.querySelector('[data-uc-open]');trigger.click();
+  await view.render({scope:'dk4',selectedId:trigger.dataset.ucOpen});
+  assert.match(host.querySelector('dialog').textContent,/재사용 검토/);
+  assert.match(host.querySelector('dialog').textContent,/법적 사용 허가를 뜻하지 않습니다/);
+  host.querySelector('dialog').close();
+  assert.equal(d.window.location.hash,'#characters/dk4');
+  assert.equal(new URL(d.window.location.href).searchParams.get('dkGrade'),'B');
+  assert.equal(d.window.document.activeElement,trigger);
+  await view.render({scope:'dk4',refresh:true});
+  assert.equal(host.querySelectorAll('[data-uc-character]').length,25);
 });

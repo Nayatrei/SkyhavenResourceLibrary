@@ -44,6 +44,14 @@ test('Uncharted static art survives independent source metadata refreshes',async
   assert.equal(first.revision,second.revision);
 });
 
+test('DK final art remains site-hosted after independent source refreshes',async()=>{
+  const spec={mode:'hosted-catalog',origin:'https://source.example',dk4Art:{catalog:'artwork/dk4.json',revision:'dk4-finals'}};
+  const options={base:'https://site.example/',fetcher:async()=>Response.json({mode:spec.mode,origin:spec.origin,revision:'source',routes:{}})};
+  const first=await loadHostedDeployment(spec,options),second=await loadHostedDeployment(first,options);
+  assert.equal(second.routes['/comfy/skyhaven/api/library/dk4-art'],'https://site.example/artwork/dk4.json?v=dk4-finals');
+  assert.equal(first.revision,second.revision);
+});
+
 test('duplicate probes share one request and source failures do not request metadata',async()=>{
   const checks=[];let calls=0,finish;const status=createSourceStatus({origin:'https://source.example',onCheck:checking=>checks.push(checking),fetcher:url=>{calls++;assert.match(url,/api\/health$/);return new Promise(resolve=>{finish=resolve;});}});
   const first=status.check(),second=status.check();finish(Response.json({service:'skyhaven'}));
