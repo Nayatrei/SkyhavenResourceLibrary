@@ -1,6 +1,8 @@
 export const factoryOrigin='https://3d.genesisframeworks.com';
 export const factoryCatalog=factoryOrigin+'/comfy/api/skyhaven/final-characters';
 
+export const finalLabel=entity=>'최종 FBX · '+([entity.productionVersion,entity.quality].filter(Boolean).join(' ')||'버전·품질 미표기');
+
 // Only the final-only service may publish these records. Never scan the workbench.
 export function finalEntities(payload){
   if(payload?.schemaVersion!==1||!Array.isArray(payload.entities))throw Error('최종 FBX 목록 형식을 확인해 주세요.');
@@ -17,7 +19,7 @@ export function finalEntities(payload){
       return {...v,factoryFinal:true,model,textures:(v.textures||[]).map(file),images,
         thumbnail:front?{ready:true,url:front.url}:null};
     });
-    return {...entity,id:'factory:'+entity.id,origin:'3DFactory final',factoryFinal:true,variants,related:[],aliases:entity.aliases||[]};
+    return {...entity,id:'factory:'+entity.id,origin:'3DFactory final',libraryScope:'remake',factoryFinal:true,variants,related:[],aliases:entity.aliases||[]};
   });
 }
 

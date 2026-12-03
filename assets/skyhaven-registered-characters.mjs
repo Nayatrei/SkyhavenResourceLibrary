@@ -41,6 +41,6 @@ export function mergeCharacterSources(catalog,finals,registered){
   const ids=new Set(registered.map(e=>e.id));
   const selected=new Set(registered.map(e=>e.group+'\0'+e.sourceCharacterId));
   const remainingFinals=finals.filter(e=>!selected.has(e.group+'\0'+e.name));
-  const updated=new Set(remainingFinals.map(e=>e.group+'\0'+e.name));
-  return {...catalog,entities:[...registered,...remainingFinals,...catalog.entities.filter(e=>!ids.has(e.id)&&!updated.has(e.group+'\0'+e.name))]};
+  const finalIds=new Set(remainingFinals.map(e=>e.id));
+  return {...catalog,entities:[...registered,...remainingFinals,...catalog.entities.filter(e=>!ids.has(e.id)&&!finalIds.has(e.id))]};
 }
