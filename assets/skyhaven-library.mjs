@@ -3,14 +3,15 @@ import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
 import {createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=20261119-navigation-v1';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
+import {createUnchartedArt} from './skyhaven-uncharted-art.mjs';
 import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
 import {createOwnedAssetList} from './skyhaven-owned-assets.mjs?v=20261119-navigation-v1';
-import {commandNavigation} from './skyhaven-command.mjs?v=20261119-navigation-v1';
+import {commandNavigation} from './skyhaven-command.mjs?v=20261202-uncharted';
 import {createEnvironmentView,environmentPacks,defaultEnvironmentPack,environmentSnapshot} from './skyhaven-environments.mjs?v=20261119-navigation-v1';
 import {loadingMarkup,startLoading} from './skyhaven-loading.mjs';
 import {createLibraryTransport} from './skyhaven-data-source.mjs?v=20261023-hosted-v1';
 import {installLocalConnections,prepareLocalLibrary,withLocalTimeout} from './skyhaven-local-files.mjs?v=20261023-connect-v5';
-import {loadHostedDeployment,installSourceStatus} from './skyhaven-source-status.mjs?v=20261106-chat-art-v1';
+import {loadHostedDeployment,installSourceStatus} from './skyhaven-source-status.mjs?v=20261202-uncharted';
 const deploymentSpec=JSON.parse(document.getElementById('skyhaven-deployment')?.textContent||'null');
 const deployment=deploymentSpec?.mode==='hosted-catalog'?await loadHostedDeployment(deploymentSpec):await prepareLocalLibrary(deploymentSpec);
 const hosted=deployment?.mode==='hosted-catalog';
@@ -51,6 +52,8 @@ const artRoute=()=>activeView==='characters/art';
 const chatArtRoute=()=>activeView.includes('/genesis-chat/');
 const art=createCharacterArtArchive({host:$('main'),fetchJSON:(path,options)=>catalogCache.read(path,options),isActive:artRoute,hosted,sourceOnline:sourceAvailable});
 const chatArt=createGenesisChatArt({host:$('main'),fetchJSON:(path,options)=>catalogCache.read(path,options),isActive:chatArtRoute});
+const unchartedArtRoute=()=>activeView==='characters/uncharted';
+const unchartedArt=createUnchartedArt({host:$('main'),fetchJSON:(path,options)=>catalogCache.read(path,options),isActive:unchartedArtRoute});
 function catalogStatus(snapshot){$('scan-time').textContent=hosted?`마지막 목록 게시 · ${new Date(deployment.publishedAt).toLocaleString()} · 원화 이미지 사이트 보관`:`${snapshot.local?'저장된 색인':'최신 색인'} · ${new Date(snapshot.savedAt).toLocaleString()} · ${catalogCache.persistent?'이 브라우저에 저장':'이번 방문에 보관'} · 새로고침으로 갱신`;}
 function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,3500);}
 async function copy(value){try{await navigator.clipboard.writeText(value);toast('경로와 참조를 복사했습니다.');}catch{toast('브라우저의 복사 권한을 확인해 주세요.');}}
@@ -75,7 +78,7 @@ function navigation(){
   for(const menu of nav.querySelectorAll('details'))menu.classList.toggle('current',!!menu.querySelector('[aria-current]'));
   for(const button of $('scope-filters').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.scope===state.scope));
   $('scope-filters').hidden=['owned','agents','manual','maintenance'].includes(category);
-  $('search').placeholder=chatArtRoute()?'GenesisChat 자료 검색':category==='owned'?'보유 에셋 검색':'에셋, 컬렉션 검색';
+  $('search').placeholder=unchartedArtRoute()?'Uncharted 인물 검색':chatArtRoute()?'GenesisChat 자료 검색':category==='owned'?'보유 에셋 검색':'에셋, 컬렉션 검색';
   const scopeOnly={scope:state.scope};
   const groups=collectionViews.has(activeView)?[
     ...filterEntities(data.entities,scopeOnly,category),...filterPacks(data.packs,scopeOnly,category),
@@ -377,6 +380,7 @@ async function route(){
     category=kind==='backgrounds'?'environments':'characters';
     activeView=`${category}/genesis-chat/${kind}`;
   }else if(category==='characters'&&parts[1]==='art')activeView='characters/art';
+  else if(category==='characters'&&parts[1]==='uncharted')activeView='characters/uncharted';
   document.querySelector('.rts-library-menu')?.removeAttribute('open');
   navigation();
   document.body.dataset.libraryCategory=category;
@@ -385,6 +389,8 @@ async function route(){
   packData=null;
   if(!chatArtRoute())chatArt.hide();
   if(!artRoute())art.hide();
+  if(!unchartedArtRoute())unchartedArt.hide();
+  if(unchartedArtRoute()){await unchartedArt.render({search:state.query,scope:state.scope,selectedId:parts[2]?decodeURIComponent(parts[2]):''});return;}
   if(chatArtRoute()){
     const view=activeView.split('/')[2];
     const scoped=view==='video-pack' && parts[3]==='series';
@@ -463,13 +469,14 @@ document.addEventListener('click',event=>{
   if(el.dataset.scope)setFilter('scope',el.dataset.scope);
 });
 $('search').value=state.query;let searchTimer;
-$('search').oninput=e=>{state.query=e.target.value;if(category==='animations')state.motionQuery=state.query;saveState();clearTimeout(searchTimer);searchTimer=setTimeout(()=>{limit=70;if(chatArtRoute())chatArt.search(state.query);else if(artRoute())art.search(state.query);else if(category==='environments')environmentView?.refresh();else if(category==='owned')owned.search(state.query);else if(packData)packItems();else if($('asset-cards'))cards();else if(category==='animations')motionBrowser($('inline-motions'));else if(category==='files')void filesPage();},180);};
+$('search').oninput=e=>{state.query=e.target.value;if(category==='animations')state.motionQuery=state.query;saveState();clearTimeout(searchTimer);searchTimer=setTimeout(()=>{limit=70;if(unchartedArtRoute())void unchartedArt.search(state.query);else if(chatArtRoute())chatArt.search(state.query);else if(artRoute())art.search(state.query);else if(category==='environments')environmentView?.refresh();else if(category==='owned')owned.search(state.query);else if(packData)packItems();else if($('asset-cards'))cards();else if(category==='animations')motionBrowser($('inline-motions'));else if(category==='files')void filesPage();},180);};
 $('refresh').onclick=async()=>{
   const button=$('refresh');button.disabled=true;button.textContent='Refreshing catalog…';
   let refreshed=false;
   try{
     if(hosted)Object.assign(deployment,await loadHostedDeployment(deployment));
     if(category==='owned'){await owned.render({search:state.query,refresh:true});return;}
+    if(unchartedArtRoute()){await unchartedArt.render({search:state.query,scope:state.scope,selectedId:location.hash.split('/')[2]?decodeURIComponent(location.hash.split('/')[2]):'',refresh:true});return;}
     if(chatArtRoute()){const parts=location.hash.split('/');await chatArt.render({search:state.query,scope:state.scope,view:activeView.split('/')[2],selectedId:parts[3]?decodeURIComponent(parts[3]):'',refresh:true});return;}
     if(artRoute()){await art.render({search:state.query,scope:state.scope,selectedId:location.hash.split('/')[2]?decodeURIComponent(location.hash.split('/')[2]):'',refresh:true});return;}
     const snapshot=await catalogCache.refresh();refreshed=true;stop();detailCache.clear();data=await connectFactory(snapshot.data);motions=snapshot.motions;packCache.clear();raw=null;selected=null;variant=null;catalogStatus(snapshot);await route();toast('최신 색인을 저장했습니다.');
