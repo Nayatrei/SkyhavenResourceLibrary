@@ -14,6 +14,10 @@ GLB 41개에는 스킨이 없고 각각 텍스처 6개가 내장돼 있습니다
 
 최종 FBX 피드는 Remake에서 별도 ID로 표시합니다. 같은 컬렉션·이름의 Polygon 원본도 기존 ID·파일로 보존하며, 이름만으로 덮어쓰지 않습니다. 카드와 상세의 버전·품질은 최종 피드의 `productionVersion`·`quality`를 그대로 사용합니다. 내부 제작 진행이나 새 폴더가 있다는 이유로 최종 버전을 추정하지 않습니다. 최신 제작본이 빠져 있으면 최종 납품 등록 담당자가 피드 등록을 확인해야 하며, UI가 비공개 후보로 대체하지 않습니다.
 
+BanditCamp V02/SQ 10명과 Village V03/SQ 12명의 추가 공개는 Factory의 후보별 TA 선정 매니페스트를 사용합니다. 최종본은 기존 `final-characters`, 검토 공개본은 별도 `/comfy/api/skyhaven/review-characters`에서 읽습니다. `<collection>-<character>-<version>-SQ` ID를 공통 `factory:` 라우트에 연결하고 기존 V01 ID·URL은 보존합니다. 같은 버전이 검토에서 최종으로 전환되면 최종 피드가 우선합니다.
+
+검토 공개는 `검토 공개 · V0x SQ`로 표시하며 리깅·Unity·사용자 최종 판정으로 승격하지 않습니다. 모델·명시 맵은 정확한 Factory Origin과 `/api/skyhaven/review-files/<collection>/<character>/<SHA>/<name>`(또는 `/comfy` 별칭), 해시·크기·형식을 검증합니다. 뷰어와 고정 SHA CORS 다운로드를 그대로 사용하며, DK4 전용 정적 등록 검증기는 변경하지 않습니다. 실제 공개 수는 TA 판정과 운영 피드에 따라 달라지므로 22건 전체 통과를 가정하지 않습니다.
+
 현재 정본 intake와 원화 manifest를 지정해 같은 게시 도구를 다시 실행합니다.
 
 ```text

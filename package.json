@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test --test-concurrency=4 assets/skyhaven-source-status.test.mjs assets/skyhaven-command.test.mjs assets/skyhaven-environments.test.mjs assets/skyhaven-owned-assets.test.mjs assets/skyhaven-character-art.test.mjs assets/skyhaven-genesis-chat-art.test.mjs assets/skyhaven-branding.test.mjs assets/skyhaven-factory-finals.test.mjs assets/skyhaven-motion-rig.test.mjs assets/skyhaven-uncharted-art.test.mjs assets/skyhaven-registered-characters.test.mjs assets/skyhaven-loading.test.mjs"
+    "test": "node --test --test-concurrency=4 assets/skyhaven-source-status.test.mjs assets/skyhaven-command.test.mjs assets/skyhaven-environments.test.mjs assets/skyhaven-owned-assets.test.mjs assets/skyhaven-character-art.test.mjs assets/skyhaven-genesis-chat-art.test.mjs assets/skyhaven-branding.test.mjs assets/skyhaven-factory-finals.test.mjs assets/skyhaven-factory-reviews.test.mjs assets/skyhaven-motion-rig.test.mjs assets/skyhaven-uncharted-art.test.mjs assets/skyhaven-registered-characters.test.mjs assets/skyhaven-loading.test.mjs"
   },
   "devDependencies": {
     "jsdom": "26.1.0"
