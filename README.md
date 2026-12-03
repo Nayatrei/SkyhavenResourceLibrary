@@ -2,6 +2,8 @@
 
 원본 연결형 라이브러리이며 Character 원화는 사이트에 함께 보관합니다.
 
+- **DK4 3D 검토 후보** 41명은 [기존 캐릭터 목록](https://skyhaven.genesisframeworks.com/?scope=remake&group=DK4RoyalCourtV2#characters)에서 정적 GLB로 열람합니다. 별도 리깅 검수 인계와 아미나 외형 보류 상태를 구분합니다. [등록·게시 안내](registered-characters.md)를 참고하세요.
+
 - **Uncharted 원화**는 캐릭터 메뉴에서 열며, 인물별 Cover Art와 Bust를 함께 또는 각각 봅니다. 주인공 선단·인물 분류·세력을 독립적으로 저장합니다. 추가 등록과 게시 방법은 [Uncharted 원화 운영 안내](uncharted-art.md)를 따릅니다.
 
 - Character Art Archive 이미지는 `artwork/`에 복사해 원본 서비스 없이 표시합니다. 저장 폴더와 게시 방법은 [원화 운영 안내](character-art.md)를 따릅니다.

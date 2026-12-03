@@ -1,3 +1,4 @@
+import {loadRegisteredCharacters,registeredFileBlob,mergeCharacterSources} from './skyhaven-registered-characters.mjs';
 import {factoryCatalog,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261102-captures-v1';
 import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=20261119-navigation-v1';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
@@ -27,20 +28,19 @@ $('scope-filters').innerHTML=libraryScopes.map(([id,title])=>`<button type="butt
 let activeView='',routeURL='';
 let data,motions=[],raw,category='',selected,variant,tab='3d',viewer,life,revision=0,packData,limit=70,motionLimit=60,selectedMotion,pendingMotion;
 let environmentView;
-let factoryFinals={entities:[],issues:[],error:null};
+let factoryFinals={entities:[],issues:[],error:null},registered={entities:[],error:null};
 async function connectFactory(data){
-  factoryFinals=await loadFactoryFinals();
-  for(const entity of factoryFinals.entities)detailCache.set(entity.id,entity);
-  const updated=new Set(factoryFinals.entities.map(e=>e.group+'\0'+e.name));
-  return {...data,entities:[...factoryFinals.entities,...data.entities.filter(e=>!updated.has(e.group+'\0'+e.name))]};
+  [factoryFinals,registered]=await Promise.all([loadFactoryFinals(),loadRegisteredCharacters()]);
+  for(const entity of [...factoryFinals.entities,...registered.entities])detailCache.set(entity.id,entity);
+  return mergeCharacterSources(data,factoryFinals.entities,registered.entities);
 }
-function finalStatus(){return factoryFinals.error||`캐릭터팀 최종 FBX · ${factoryFinals.entities.length}명${factoryFinals.issues.length?' · 연결 확인 필요 '+factoryFinals.issues.length+'건':''}`;}
+function finalStatus(){return [registered.entities.length?`등록된 정적 검토 후보 · ${registered.entities.length}명`:registered.error,factoryFinals.error||`캐릭터팀 최종 FBX · ${factoryFinals.entities.length}명${factoryFinals.issues.length?' · 연결 확인 필요 '+factoryFinals.issues.length+'건':''}`].filter(Boolean).join(' · ');}
 
-const sourceStatus=installSourceStatus({deployment,onConnect:()=>{if(selected&&$('library-detail')&&['characters','companions'].includes(category))void detail();else if(category==='file'&&$('raw-media'))void route();},onDisconnect:()=>{if(selected?.factoryFinal)return;if(viewer)stop();if(selected&&$('library-detail'))void detail();else{const host=$('raw-media');if(host)host.innerHTML=offlineNotice;}}});
+const sourceStatus=installSourceStatus({deployment,onConnect:()=>{if(selected?.reviewCandidate)return;if(selected&&$('library-detail')&&['characters','companions'].includes(category))void detail();else if(category==='file'&&$('raw-media'))void route();},onDisconnect:()=>{if(selected?.factoryFinal||selected?.reviewCandidate)return;if(viewer)stop();if(selected&&$('library-detail'))void detail();else{const host=$('raw-media');if(host)host.innerHTML=offlineNotice;}}});
 const offlineNotice='<div class="source-offline-note"><h3>원본 서버 연결 필요</h3><p>목록과 경로는 볼 수 있습니다. 이미지·3D·모션은 원본 서버가 ONLINE일 때 표시됩니다.</p><button data-recheck-source>연결 재확인</button></div>';
 const sourceAvailable=()=>!hosted||sourceStatus.online;
-const mediaSrc=url=>`${hosted?'data-live-src':'src'}="${esc(url)}"`;
-const sourceHref=url=>`${hosted?'data-live-href':'href'}="${esc(url)}"`;
+const mediaSrc=(url,direct=false)=>`${direct?'crossorigin="anonymous" referrerpolicy="no-referrer" ':''}${hosted&&!direct?'data-live-src':'src'}="${esc(url)}"`;
+const sourceHref=(url,direct=false)=>`${hosted&&!direct?'data-live-href':'href'}="${esc(url)}"${direct?' data-review-file':''}`;
 if(!hosted&&$('source-slot'))$('source-slot').innerHTML='<span class="source-status">● LOCAL SOURCE</span>';
 const detailCache=new Map(),packCache=new Map();
 const owned=createOwnedAssetList({host:$('main'),fetchJSON:json,isActive:()=>category==='owned'});
@@ -68,7 +68,7 @@ function stateURL(){
 function saveState(){history.replaceState(null,'',stateURL());routeURL=location.href;}
 function stop(){revision++;life?.abort();viewer?.();viewer=null;pendingMotion=null;}
 const pathRow=(title,value)=>value?`<div class="asset-path"><span>${esc(title)}</span><code>${esc(value)}</code><button data-copy="${esc(value)}" title="${esc(title)} 복사">복사</button></div>`:'';
-const fileRows=files=>files.map(f=>`<div class="asset-file"><span><a class="raw-file-title" href="#file/${encodeURIComponent(f.path)}"><strong>${esc(f.name)}</strong></a><small>${esc(f.resourcePath||f.path)}</small></span><button data-copy="${esc(f.resourcePath||f.path)}">경로</button><a ${sourceHref(f.url)} download aria-label="${esc(f.name)} 다운로드">↓</a></div>`).join('');
+const fileRows=(files,{review=false}={})=>files.map(f=>`<div class="asset-file"><span><a class="raw-file-title" ${review?sourceHref(f.url,true):`href="#file/${encodeURIComponent(f.path)}"`}><strong>${esc(f.name)}</strong></a><small>${esc(f.resourcePath||f.path)}</small></span><button data-copy="${esc(f.resourcePath||f.path)}">경로</button><a ${sourceHref(f.url,review)} download aria-label="${esc(f.name)} 다운로드">↓</a></div>`).join('');
 const thumb=v=>v?.thumbnail?.ready?`<img ${v.factoryFinal?`src="${esc(v.thumbnail.url)}"`:mediaSrc(v.thumbnail.url)} alt="${esc(v.name)} 정면 모델" loading="lazy">`:'<span class="model-placeholder" aria-label="저장된 원본 미리보기 없음">◇</span>';
 function navigation(){
   for(const link of nav.querySelectorAll('[data-library-view]')){
@@ -99,7 +99,7 @@ function cards(){
   const packs=filterPacks(data.packs,state,category);
   $('asset-count').textContent=`${entities.length+packs.length}개 자료`;
   const ordered=[...new Set([...entities,...packs].map(e=>e.group))];
-  $('asset-cards').innerHTML=ordered.map(group=>`<section class="collection"><h2>${esc(group)} <small>${entities.filter(e=>e.group===group).length+packs.filter(e=>e.group===group).length}</small></h2><div class="entity-grid">${entities.filter(e=>e.group===group).map(e=>`<button class="entity-card ${selected?.id===e.id?'selected':''}" data-entity="${esc(e.id)}"><div class="entity-image">${e.cover?`<img ${mediaSrc(e.cover.url)} alt="${esc(e.name)}" loading="lazy">`:thumb(e.variants[0])}</div><strong>${esc(cleanName(e.name))}</strong><small>${e.factoryFinal?'최종 FBX · '+e.variants.length+'개':e.variants.length>1?e.variants.length+'가지 형태':e.variants[0]?.rig==='Humanoid'?'Humanoid · 3D':e.variants[0]?.rig==='Static'?'정적 모델 · 검토 후보':'관련 자료 '+e.relatedCount}</small></button>`).join('')}${packs.filter(p=>p.group===group).map(p=>`<button class="entity-card pack-card" data-pack="${esc(p.id)}"><div class="entity-image">${p.cover?`<img ${mediaSrc(p.cover.url)} alt="${esc(p.name)} 팩" loading="lazy">`:'<span>▧</span>'}</div><strong>${esc(p.name)}</strong><small>${p.availability==='awaiting-install'?'설치 대기':(category==='characters'?(p.characterCount??p.count):(p.environmentCount??p.count)).toLocaleString()+' '+(category==='characters'?'캐릭터':'프리팹')} · 팩 열기 ↗${p.sourceStats?.maxTextureEdge?' · 최대 '+p.sourceStats.maxTextureEdge+'px':''}</small></button>`).join('')}</div></section>`).join('')||'<div class="empty">이 조건에 맞는 에셋이 없습니다.</div>';
+  $('asset-cards').innerHTML=ordered.map(group=>`<section class="collection"><h2>${esc(group)} <small>${entities.filter(e=>e.group===group).length+packs.filter(e=>e.group===group).length}</small></h2><div class="entity-grid">${entities.filter(e=>e.group===group).map(e=>`<button class="entity-card ${selected?.id===e.id?'selected':''}" data-entity="${esc(e.id)}"><div class="entity-image">${e.cover?`<img ${mediaSrc(e.cover.url,e.reviewCandidate)} alt="${esc(e.name)}" loading="lazy">`:thumb(e.variants[0])}</div><strong>${esc(cleanName(e.name))}</strong><small>${e.factoryFinal?'최종 FBX · '+e.variants.length+'개':e.variants.length>1?e.variants.length+'가지 형태':e.variants[0]?.rig==='Humanoid'?'Humanoid · 3D':e.variants[0]?.rig==='Static'?'정적 모델 · 검토 후보':'관련 자료 '+e.relatedCount}</small></button>`).join('')}${packs.filter(p=>p.group===group).map(p=>`<button class="entity-card pack-card" data-pack="${esc(p.id)}"><div class="entity-image">${p.cover?`<img ${mediaSrc(p.cover.url)} alt="${esc(p.name)} 팩" loading="lazy">`:'<span>▧</span>'}</div><strong>${esc(p.name)}</strong><small>${p.availability==='awaiting-install'?'설치 대기':(category==='characters'?(p.characterCount??p.count):(p.environmentCount??p.count)).toLocaleString()+' '+(category==='characters'?'캐릭터':'프리팹')} · 팩 열기 ↗${p.sourceStats?.maxTextureEdge?' · 최대 '+p.sourceStats.maxTextureEdge+'px':''}</small></button>`).join('')}</div></section>`).join('')||'<div class="empty">이 조건에 맞는 에셋이 없습니다.</div>';
 }
 function shell(id){
   const title=category==='companions'?'크리처':'3D 캐릭터';
@@ -145,11 +145,11 @@ async function detail(){
   const content=$('detail-content');
   if(tab==='3d'||tab==='motion'){
     if(!variant){content.innerHTML=selected.category==='environments'?sceneDetail():'<p>대표 모델 연결을 확인해야 합니다. 버전·원본에서 자료를 볼 수 있습니다.</p>';return;}
-    content.innerHTML=`<div class="asset-preview-grid"><div class="asset-model-column"><div class="model-preview-host" id="library-viewer">${loadingMarkup}</div><div class="preview-primary-actions"><button data-copy="${esc(variant.model.projectRelativePath||variant.model.path)}">경로 복사</button><button id="copy-asset-reference">참조 복사 ↗</button><a ${variant.factoryFinal?`href="${esc(variant.model.url)}"`:sourceHref(variant.model.url)} download>FBX·원본 ↓</a><button id="cancel-preview">로딩·재생 중단</button></div><p class="compatibility-note">${esc(variant.compatibility?.note||'모션별 호환 여부는 재생해서 확인하세요.')}</p><details class="source-locator"><summary>모델 위치·GUID</summary>${pathRow('프로젝트 상대 경로',variant.model.projectRelativePath||variant.model.path)}${pathRow('Unity GUID',variant.model.guid)}${pathRow('이 컴퓨터의 확인된 위치',variant.model.localPath)}</details></div><aside id="inline-motions" class="asset-motion-column"></aside></div>`;
+    content.innerHTML=`<div class="asset-preview-grid"><div class="asset-model-column"><div class="model-preview-host" id="library-viewer">${loadingMarkup}</div><div class="preview-primary-actions"><button data-copy="${esc(variant.model.projectRelativePath||variant.model.path)}">경로 복사</button><button id="copy-asset-reference">참조 복사 ↗</button><a ${variant.factoryFinal?`href="${esc(variant.model.url)}"`:sourceHref(variant.model.url,variant.reviewCandidate)} download>${variant.reviewCandidate?'GLB·원본 ↓':'FBX·원본 ↓'}</a><button id="cancel-preview">로딩·재생 중단</button></div><p class="compatibility-note">${esc(variant.compatibility?.note||'모션별 호환 여부는 재생해서 확인하세요.')}</p><details class="source-locator"><summary>모델 위치·GUID</summary>${pathRow('프로젝트 상대 경로',variant.model.projectRelativePath||variant.model.path)}${pathRow('Unity GUID',variant.model.guid)}${pathRow('이 컴퓨터의 확인된 위치',variant.model.localPath)}</details></div><aside id="inline-motions" class="asset-motion-column"></aside></div>`;
     $('copy-asset-reference').onclick=()=>copy(reference(selected,variant));
     $('cancel-preview').onclick=()=>{stop();toast('미리보기를 중단했습니다. 에셋을 다시 선택하면 재개됩니다.');};
     motionBrowser($('inline-motions'));
-    if(!variant.factoryFinal&&!sourceAvailable()){$('library-viewer').innerHTML=offlineNotice;return;}
+    if(!variant.factoryFinal&&!variant.reviewCandidate&&!sourceAvailable()){$('library-viewer').innerHTML=offlineNotice;return;}
     try{
       const {createViewer}=await import('./skyhaven-viewer.mjs?v=20261102-captures-v1');if(signal.aborted)return;
       const folder={id:'entity',name:selected.name,files:[variant.model,...variant.textures,...(humanoidMotion(variant)?motions:[])]};
@@ -176,13 +176,13 @@ async function detail(){
     const images=selected.related.filter(f=>f.kind==='image');
     let archiveHTML='';
     try{const archive=await art.load({signal});if(version!==revision)return;archiveHTML=linkedArt(archive,selected.id,{hosted});}catch(error){if(signal.aborted)return;}
-    content.innerHTML=archiveHTML+(images.length?`<div class="art-grid">${images.map(f=>`<figure><a ${sourceHref(f.url)} target="_blank"><img ${mediaSrc(f.url)} alt="${esc(f.name)}" loading="lazy"></a><figcaption>${esc(f.name)}</figcaption></figure>`).join('')}</div>`:archiveHTML?'':'<p>연결된 이미지가 없습니다.</p>');
+    content.innerHTML=archiveHTML+(images.length?`<div class="art-grid">${images.map(f=>`<figure><a ${sourceHref(f.url,selected?.reviewCandidate)} ${selected?.reviewCandidate?'download title="원화 다운로드"':'target="_blank"'}><img ${mediaSrc(f.url,selected?.reviewCandidate)} alt="${esc(f.name)}" loading="lazy"></a><figcaption>${esc(f.name)}</figcaption></figure>`).join('')}</div>`:archiveHTML?'':'<p>연결된 이미지가 없습니다.</p>');
   }else if(tab==='dialogue'){
     const files=selected.related.filter(f=>/Dialogue\/.*\.json$/i.test(f.path));content.innerHTML=fileRows(selected.related.filter(f=>/Dialogue\//i.test(f.path)))+'<div id="dialogue-text"></div>';
     if(!sourceAvailable()){$('dialogue-text').innerHTML=offlineNotice;return;}
     for(const file of files){try{const result=await json(file.url,{signal});if(version!==revision)return;const block=document.createElement('section');block.className='dialogue-lines';const labels={greeting:'인사',idle:'일상',offer_help:'도움',warning:'주의',thanks:'감사',farewell:'작별'};block.innerHTML=`<p class="source-note">${result.reviewStatus==='draft'?'대사 초안 · ':''}${esc(result.voice||'')}${result.audioGenerated===false?' · 음성 미생성':''}</p>`+(Array.isArray(result.lines)?result.lines.map(line=>`<article><small>${esc(labels[line.event]||line.event)}</small><p>${esc(line.ko||line.en||line.text||'')}</p><button data-copy="${esc(line.ko||line.en||line.text||'')}">대사 복사</button></article>`).join(''):'<p>대사 형식을 확인하려면 원본 파일을 열어주세요.</p>');$('dialogue-text').append(block);}catch{}}
   }else if(selected.factoryFinal){content.innerHTML=`<p>최종 납품 · ${esc(selected.productionVersion||'')} ${esc(selected.quality||'')}</p>${selected.variants.map(v=>`<section>${pathRow('모델 SHA',v.model.sourceHash)}<a href="${esc(v.model.url)}">${esc(v.model.name)} 다운로드</a><p>${esc(v.compatibility?.note||'현재 파일의 검증 범위 미확인')}</p></section>`).join('')}`;
-  }else content.innerHTML=`<p class="source-note">GameSet 연결과 기존 경로를 보존합니다. 구형·V4·제작 기록도 이 캐릭터에 함께 연결됩니다.</p>${fileRows(selected.related)}`;
+  }else content.innerHTML=`<p class="source-note">GameSet 연결과 기존 경로를 보존합니다. 구형·V4·제작 기록도 이 캐릭터에 함께 연결됩니다.</p>${fileRows(selected.related,{review:selected.reviewCandidate})}`;
 }
 function reference(entity,v){return `${entity.name}\nAsset ID: ${entity.id}\nModel: ${v.model.projectRelativePath||v.model.path}\nGUID: ${v.model.guid||'—'}\nPreview: ${transport.pageURL()}${entity.variants.length>1?'?variant='+encodeURIComponent(v.id):''}#${entity.category}/${encodeURIComponent(entity.id)}\n${hosted?'Source (ONLINE only)':deployment?'Local file (connected browser only)':'Download'}: ${new URL(v.model.url,location.href)}\nCatalog: ${entity.factoryFinal?factoryCatalog:transport.endpoint(API+'/assets/'+encodeURIComponent(entity.id))}`;}
 function motionBrowser(host){
@@ -488,6 +488,21 @@ window.addEventListener('hashchange',locationChanged);
 window.addEventListener('popstate',locationChanged);
 window.addEventListener('pagehide',stop);
 document.addEventListener('click',async event=>{
+  const link=event.target.closest('a[data-review-file]');
+  if(link){
+    event.preventDefault();
+    if(link.getAttribute('aria-busy')==='true')return;
+    const file=selected?.reviewCandidate&&selected.related.find(f=>f.url===link.href);
+    if(!file)return;
+    link.setAttribute('aria-busy','true');const signal=life?.signal;
+    try{
+      const blob=await registeredFileBlob(file,{signal});if(signal?.aborted)return;
+      const url=URL.createObjectURL(blob),download=document.createElement('a');
+      download.href=url;download.download=file.name;download.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(error){if(!signal?.aborted)toast(error.message);}
+    finally{link.removeAttribute('aria-busy');}
+    return;
+  }
   if(event.target.closest('[data-recheck-source]')&&sourceStatus){await sourceStatus.check();if(sourceStatus.online){if(selected&&$('library-detail'))void detail();else void route();}}
 });
 window.addEventListener('skyhaven-local-roots-changed',()=>{stop();selected=null;variant=null;void route().catch(error=>toast(error.message));});
