@@ -27,7 +27,7 @@
 body[data-source-state="online"] .source-status{color:#74e7b3;border-color:#286649}
 body[data-source-state="offline"] .source-status{color:#ffba8a;border-color:#805638}
 body[data-source-state]:not([data-source-state="online"]) [data-live-src],body[data-source-state]:not([data-source-state="online"]) .atlas-image{visibility:hidden}
-body[data-source-state]:not([data-source-state="online"]) .entity-image{display:none}
+body[data-source-state]:not([data-source-state="online"]) .entity-image:not([data-independent-source]){display:none}
 body[data-source-state]:not([data-source-state="online"]) .entity-card{min-height:0}
 a[aria-disabled="true"]{opacity:.45;pointer-events:none}
 .source-offline-note{padding:32px 20px;color:#9aaabd;text-align:center}

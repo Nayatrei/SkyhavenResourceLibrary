@@ -10,6 +10,8 @@ GLB 41개에는 스킨이 없고 각각 텍스처 6개가 내장돼 있습니다
 
 파일 계약은 `/api/skyhaven/review-files/DK4RoyalCourtV2/<actor>/<해당 파일 SHA>/model.glb` 또는 `artwork.png`입니다. Skyhaven Origin을 보내는 익명 CORS만 사용합니다. 원화 이미지에는 `crossorigin="anonymous"`를 src보다 먼저 지정하며, 내려받기는 Origin 없는 직접 탐색 대신 CORS fetch와 고정 SHA 검증 후 Blob으로 저장합니다.
 
+3DFactory에서 직접 제공하는 등록 자료는 별도 Comfy 서비스의 OFFLINE 판정으로 숨기지 않습니다. 뷰어의 로딩 화면은 렌더 프레임 또는 짧은 타이머 중 먼저 오는 쪽으로 대기를 끝내므로, 숨김 탭에서 rAF가 멈춰도 파일 요청이 시작됩니다. 백그라운드 WebGL 렌더 루프를 강제로 실행하지 않습니다.
+
 현재 정본 intake와 원화 manifest를 지정해 같은 게시 도구를 다시 실행합니다.
 
 ```text
