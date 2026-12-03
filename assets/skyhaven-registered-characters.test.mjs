@@ -53,6 +53,24 @@ test('registration survives base catalog refreshes and never promotes a second f
   assert.equal(mergeCharacterSources({entities:[other]},[],payload.entities).entities.length,42);
 });
 
+test('same-name final remakes retain original cards, IDs, model hashes and source objects',async()=>{
+  const {finalEntities}=await import('./skyhaven-factory-finals.mjs');
+  const {filterEntities}=await import('./skyhaven-library-state.mjs');
+  const catalog=JSON.parse(await readFile(new URL('../data/catalog.json',import.meta.url),'utf8'));
+  const originals=catalog.entities.filter(e=>['Village','BanditCamp'].includes(e.group));
+  assert.equal(originals.length,22);
+  const finals=finalEntities({schemaVersion:1,entities:originals.map((e,i)=>({
+    id:'delivery-'+i,name:e.name,group:e.group,category:'characters',productionVersion:'V03',quality:'SQ',
+    variants:[{model:{extension:'fbx',sourceHash:'final-'+i,url:'/comfy/api/skyhaven/files/test/model.fbx'}}]
+  }))});
+  const merged=mergeCharacterSources(catalog,finals,payload.entities);
+  for(const original of originals)assert.equal(merged.entities.find(e=>e.id===original.id),original);
+  assert.equal(new Set(merged.entities.map(e=>e.id)).size,merged.entities.length);
+  assert.equal(filterEntities(merged.entities,{scope:'remake',group:'Village'},'characters').length,12);
+  assert.equal(filterEntities(merged.entities,{scope:'remake',group:'BanditCamp'},'characters').length,10);
+  assert.equal(merged.entities.filter(e=>e.group==='DK4RoyalCourtV2').length,41);
+});
+
 test('load only published registration metadata with an abort deadline and no credentials',async()=>{
   let options;
   const loaded=await loadRegisteredCharacters({fetcher:async(url,opts)=>{options=opts;assert.equal(new URL(url).pathname.endsWith('/data/registered-characters.json'),true);return {ok:true,json:async()=>payload};}});
