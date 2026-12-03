@@ -19,6 +19,13 @@ export async function loadHostedDeployment(spec,{base=globalThis.location.href,f
     current.revision+=':chat-art-v1:'+spec.genesisChatArt.revision;
     current.genesisChatArt=spec.genesisChatArt;
   }
+  if(spec.unchartedArt){
+    const artURL=new URL(spec.unchartedArt.catalog,base);
+    artURL.searchParams.set('v',spec.unchartedArt.revision);
+    current.routes['/comfy/skyhaven/api/library/uncharted-art']=artURL.href;
+    current.revision+=':uncharted-art-v1:'+spec.unchartedArt.revision;
+    current.unchartedArt=spec.unchartedArt;
+  }
   return current;
 }
 export function createSourceStatus({origin,fetcher=globalThis.fetch,onChange=()=>{},onCheck=()=>{},timeoutMs=3000}={}){

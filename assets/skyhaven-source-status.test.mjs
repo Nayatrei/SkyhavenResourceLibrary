@@ -36,6 +36,13 @@ test('GenesisChat art metadata and both artwork revisions survive source refresh
   assert.equal(refreshed.routes['/comfy/skyhaven/api/library/art-archive'],'https://site.example/artwork/catalog.json?v=original-art');
   assert.equal(refreshed.revision,first.revision);
 });
+test('Uncharted static art survives independent source metadata refreshes',async()=>{
+  const spec={mode:'hosted-catalog',origin:'https://source.example',unchartedArt:{catalog:'artwork/uncharted.json',revision:'uncharted-v1'}};
+  const options={base:'https://site.example/sub/',fetcher:async()=>Response.json({mode:spec.mode,origin:spec.origin,revision:'source',routes:{}})};
+  const first=await loadHostedDeployment(spec,options),second=await loadHostedDeployment(first,options);
+  assert.equal(second.routes['/comfy/skyhaven/api/library/uncharted-art'],'https://site.example/sub/artwork/uncharted.json?v=uncharted-v1');
+  assert.equal(first.revision,second.revision);
+});
 
 test('duplicate probes share one request and source failures do not request metadata',async()=>{
   const checks=[];let calls=0,finish;const status=createSourceStatus({origin:'https://source.example',onCheck:checking=>checks.push(checking),fetcher:url=>{calls++;assert.match(url,/api\/health$/);return new Promise(resolve=>{finish=resolve;});}});
