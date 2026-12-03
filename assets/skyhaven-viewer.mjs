@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { TGALoader } from 'three/addons/loaders/TGALoader.js';
 import { retargetClips, boneRole, inspectMotionRig } from './skyhaven-retarget.mjs?v=20261031-finals-v1';
-import { loadingMarkup, startLoading, paintLoading } from './skyhaven-loading.mjs';
+import { loadingMarkup, startLoading, paintLoading } from './skyhaven-loading.mjs?v=20261202-background';
 import { previewMaterial, textureMaterial, lambertMaterial } from './skyhaven-materials.mjs';
 import { sourceBuffer } from './skyhaven-buffer-cache.mjs?v=20261022-library-v6';
 

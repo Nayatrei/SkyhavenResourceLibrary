@@ -18,4 +18,9 @@ export function startLoading(element, signal) {
   return {update,finish(){stop();element.hidden=true;},fail(message){update('미리보기를 불러올 수 없습니다.',message);bar.hidden=true;stop();}};
 }
 
-export const paintLoading = () => new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+export const paintLoading = () => new Promise(resolve=>{
+  let frame,paint;
+  const finish=()=>{clearTimeout(deadline);clearTimeout(paint);cancelAnimationFrame(frame);resolve();};
+  const deadline=setTimeout(finish,100);
+  frame=requestAnimationFrame(()=>{paint=setTimeout(finish,0);});
+});

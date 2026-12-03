@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
 import {registeredCharacters,registeredFileBlob,loadRegisteredCharacters,mergeCharacterSources} from './skyhaven-registered-characters.mjs';
 
 const payload=JSON.parse(await readFile(new URL('../data/registered-characters.json',import.meta.url),'utf8'));
@@ -71,4 +72,20 @@ test('downloads use anonymous CORS and the owner-pinned SHA rather than navigati
   assert.equal(options.integrity,'sha256-'+Buffer.from(file.sourceHash,'hex').toString('base64'));
   assert.ok(options.signal instanceof AbortSignal);
   await assert.rejects(registeredFileBlob(file,{fetcher:async()=>({ok:false,status:403})}),/403/);
+});
+
+test('a Comfy outage hides only Comfy card media, not independently served review artwork',async()=>{
+  const {JSDOM}=createRequire(import.meta.url)(process.env.JSDOM_PATH||'jsdom');
+  const css=await readFile(new URL('./skyhaven-library.css',import.meta.url),'utf8');
+  const dom=new JSDOM('<style>'+css+'</style><body><div id="comfy" class="entity-image"></div><div id="review" class="entity-image" data-independent-source></div></body>');
+  try{
+    const {document}=dom.window;
+    for(const state of ['offline','unknown']){
+      document.body.dataset.sourceState=state;
+      assert.equal(dom.window.getComputedStyle(document.getElementById('comfy')).display,'none');
+      assert.notEqual(dom.window.getComputedStyle(document.getElementById('review')).display,'none');
+    }
+    document.body.dataset.sourceState='online';
+    assert.notEqual(dom.window.getComputedStyle(document.getElementById('comfy')).display,'none');
+  }finally{dom.window.close();}
 });
