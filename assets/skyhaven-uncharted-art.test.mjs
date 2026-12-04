@@ -104,15 +104,24 @@ test('DK final archive covers every role and the exact 140 reviewed identities',
   assert.equal(dkPublished.characters.find(p=>p.id==='dk4-protagonist-5').reuseReview.actorIndex,194);
 });
 
-test('Uncharted adds A candidates and all naval finals without relabeling B or C as reusable',()=>{
-  assert.equal(published.characters.length,118);
+test('Uncharted keeps A candidates and registry identities while excluding seven duplicate role cards',()=>{
+  assert.equal(published.characters.length,115);
   const reused=published.characters.filter(p=>p.sourceId?.startsWith('dk4-npcs-'));
   assert.equal(reused.length,74);
   assert.ok(reused.every(p=>p.reuseReview.grade==='A'&&p.reuseReview.legalClearance===false));
-  assert.equal(published.characters.filter(p=>p.sourceId?.startsWith('dk4-naval-')).length,31);
+  const retired=['001','003','004','024','029','030','031'].map(id=>'uc-dk4-naval-'+id);
+  assert.equal(published.characters.filter(p=>p.sourceId?.startsWith('dk4-naval-')).length,24);
+  assert.ok(retired.every(id=>!published.characters.some(p=>p.id===id)));
   assert.equal(filterUncharted(published,{faction:'generic-japan-navy'}).length,2);
-  assert.equal(filterUncharted(published,{faction:'generic-japan-pirates'}).length,4);
+  assert.equal(filterUncharted(published,{faction:'generic-japan-pirates'}).length,0);
   assert.equal(published.characters.filter(p=>p.nameStatus==='임시 역할명 · 독립 설정 전').length,74);
+  const cast=filterUncharted(published,{leader:'web-jp-sendai-heir'});
+  assert.deepEqual(cast.map(p=>[p.name,p.role]),[
+    ['켄 마사무네','protagonist'],['세실리아 발렌테','companion'],['겐지로','companion'],['카이','companion']
+  ]);
+  assert.ok(cast.every(p=>p.artwork.cover?.status==='user-accepted'&&p.artwork.bust?.status==='current-web-art'));
+  assert.ok(['web-eng-ren-masamune','web-eng-john-turtle','uc-foreign-vice-captain'].every(id=>
+    published.characters.some(p=>p.id===id&&p.role==='companion')));
 });
 
 test('Arcturus display keeps legacy bookmarks while DK and Uncharted have separate scopes',()=>{
