@@ -105,7 +105,16 @@ test('DK final archive covers every role and the exact 140 reviewed identities',
 });
 
 test('Uncharted keeps A candidates and registry identities while excluding seven duplicate role cards',()=>{
-  assert.equal(published.characters.length,115);
+  const reviewed=published.characters.filter(p=>p.id.startsWith('uc-fleet-'));
+  assert.equal(published.characters.length,139);
+  assert.equal(reviewed.length,24);
+  assert.equal(filterUncharted(published,{role:'navy'}).filter(p=>reviewed.includes(p)).length,12);
+  assert.equal(filterUncharted(published,{role:'pirate'}).filter(p=>reviewed.includes(p)).length,12);
+  assert.ok(reviewed.every(p=>p.name&&p.nameEn&&p.roleLabel&&p.region&&p.artwork.cover===null
+    &&p.artwork.bust.status==='candidate'&&p.artwork.bust.sourceHash===p.artwork.bust.mediaHash
+    &&unchartedMediaURL(p.artwork.bust)));
+  assert.equal(filterUncharted(published,{faction:'amazon-coastal-navy'}).length,3);
+  assert.equal(filterUncharted(published,{faction:'castile-gold-privateers'}).length,3);
   const reused=published.characters.filter(p=>p.sourceId?.startsWith('dk4-npcs-'));
   assert.equal(reused.length,74);
   assert.ok(reused.every(p=>p.reuseReview.grade==='A'&&p.reuseReview.legalClearance===false));
