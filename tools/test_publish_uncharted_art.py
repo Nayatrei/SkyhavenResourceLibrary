@@ -22,6 +22,21 @@ class PublishUnchartedTests(unittest.TestCase):
         target=self.site/catalog['characters'][0]['artwork']['cover']['url'];self.assertEqual(target.read_bytes(),before)
         self.assertEqual(self.image.read_bytes(),before);self.assertEqual(publish(self.source,self.site),result)
         self.assertIn('"keep"',(self.site/'index.html').read_text('utf-8'))
+    def test_production_scope_is_editorial_and_survives_republication(self):
+        person=self.data['characters'][0]
+        output=self.site/'artwork/uncharted.json'
+        for value,expected in [('art-only','art-only'),(None,'art-only'),('full','full')]:
+            if value:person['productionTrack']=value
+            else:person.pop('productionTrack')
+            self.write()
+            publish(self.source,self.site)
+            self.assertEqual(json.loads(output.read_bytes())['characters'][0]['productionTrack'],expected)
+        before=output.read_bytes()
+        person['productionTrack']='not-a-track'
+        self.write()
+        with self.assertRaisesRegex(ValueError,'Unknown production track'):publish(self.source,self.site)
+        self.assertEqual(output.read_bytes(),before)
+
     def test_changed_or_rejected_source_never_publishes(self):
         for status in ['rejected','user-accepted']:
             self.data['characters'][0]['artwork']['cover']['status']=status

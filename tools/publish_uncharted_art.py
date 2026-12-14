@@ -30,9 +30,12 @@ def publish(source,site):
     leaders={row['id'] for row in result['protagonists']}
     files={}
     cached={}
+    previous_tracks={}
     for catalog_path in (site/'artwork/dk4.json',site/'artwork/uncharted.json'):
         if not catalog_path.exists():continue
         for person in json.loads(catalog_path.read_text('utf8')).get('characters',[]):
+            if project_id=='uncharted' and catalog_path.stem==project_id and person.get('productionTrack'):
+                previous_tracks[person['id']]=person['productionTrack']
             for art in [*person.get('artwork',{}).values(),*person.get('gallery',[])]:
                 if art and art.get('delivery')=='webp-quality-94':cached[art['sourceHash']]=art
     prepared={}
@@ -73,6 +76,11 @@ def publish(source,site):
         if person['role'] not in roles or person['factionId'] not in factions or (person['protagonistId'] and person['protagonistId'] not in leaders):
             raise ValueError('Unknown cast classification')
         row={key:person[key] for key in CHARACTER_FIELDS if key in person}
+        if project_id=='uncharted':
+            track=person.get('productionTrack',previous_tracks.get(person['id']))
+            if track not in (None,'art-only','full'):
+                raise ValueError('Unknown production track: '+person['id'])
+            if track:row['productionTrack']=track
         row['artwork']={}
         for mode in ('cover','bust'):
             art=person['artwork'].get(mode)

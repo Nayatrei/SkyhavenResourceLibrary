@@ -102,6 +102,9 @@ def publish(site, sources, receipt, unity_models=None):
                 incoming = image(member[mode])
                 if person['artwork'][mode]['sourceHash']!=incoming['sourceHash']:
                     raise ValueError('Published new cast artwork differs from source')
+        if person.get('productionTrack')=='art-only':
+            raise ValueError('Art-only character has a model delivery: '+key)
+        person['productionTrack'] = 'full'
         person['artwork']['modeling'] = image(member['modelingArt'])
         person['production'] = dict(identityId=member['id'],version=member['version'],quality=member['quality'],
             candidate=member['candidate'],status=member['status'],publicationKind='unpublished',
