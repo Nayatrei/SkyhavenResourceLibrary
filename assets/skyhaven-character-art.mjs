@@ -1,5 +1,5 @@
 import {inLibraryScope} from './skyhaven-library-state.mjs?v=20261119-navigation-v1';
-import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=20261214-bindings';
+import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=20261214-pack-scopes';
 
 export const ART_API='/comfy/skyhaven/api/library/art-archive';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
