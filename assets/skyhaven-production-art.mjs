@@ -11,7 +11,9 @@ export function artModelLinks(item,entities){
     .sort((a,b)=>Number(!!b.factoryFinal)-Number(!!a.factoryFinal)||Number(!!b.factoryReview)-Number(!!a.factoryReview));
 }
 export function connectProductionArt(catalog,archive){
-  const entities=[...catalog.entities];
+  // Keep historic detail URLs reachable while the live collection only shows departments.
+  const retired=archive.legacyRobotArt||[];
+  const entities=catalog.entities.map(e=>retired.some(i=>artMatchesEntity(i,e))?{...e,archivedRobot:true}:e);
   const seen=new Set();
   for(const item of archive.items||[]){
     if(!packs.has(item.pack)||!item.identityId)continue;
@@ -20,7 +22,6 @@ export function connectProductionArt(catalog,archive){
     for(const entity of matches){
       // Add current project evidence without replacing the published model or its validation.
       entity.unity=item.unity||entity.unity;
-      if(item.productionFamily==='factory-robot'&&entity.factoryFinal&&entity.variants.some(v=>v.model.sourceHash===item.productionModel.sourceHash))entity.libraryScope='skyhaven';
       if(['Village','BanditCamp','HarborTown'].includes(item.pack)&&item.game==='skyhaven'&&(entity.factoryFinal||entity.factoryReview))entity.libraryScope='skyhaven';
     }
     if(seen.has(identity))continue;

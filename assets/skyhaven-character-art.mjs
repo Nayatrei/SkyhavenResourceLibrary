@@ -1,5 +1,5 @@
 import {inLibraryScope} from './skyhaven-library-state.mjs?v=20261119-navigation-v1';
-import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=20261214-production-library';
+import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=20261214-uc45-teams';
 import {isWeapon,weaponTypes,weaponType,weaponTypeLabel} from './skyhaven-weapons.mjs';
 
 export const ART_API='/comfy/skyhaven/api/library/art-archive';
@@ -18,13 +18,13 @@ export function artComparison(caseData,{hosted=false}={}){
   return `<section class="character-art-comparison"><h3>${esc(caseData.caption)}</h3><div class="character-art-pair">${side('before','원본 원화')}${side('after','비교 결과')}</div><p>${esc(caseData.note)}</p>${caseData.prompt?`<details class="character-art-prompt"><summary>사용한 프롬프트</summary><pre>${esc(caseData.prompt.prompt)}</pre><button type="button" data-copy="${esc(caseData.prompt.prompt)}">프롬프트 복사</button>${caseData.prompt.model?`<small>${esc(caseData.prompt.model)}</small>`:''}</details>`:''}</section>`;
 }
 export function linkedArt(catalog,identity,{hosted=false}={}){
-  const items=(catalog.items||[]).filter(item=>artMatchesEntity(item,identity));
+  const items=[...(catalog.items||[]),...(catalog.legacyRobotArt||[])].filter(item=>artMatchesEntity(item,identity));
   if(!items.length)return '';
   return `<section class="character-art-linked"><div class="character-art-section-title"><h3>Character Art Archive</h3><a href="#characters/art">원화 전체 보기 ↗</a></div><div class="character-art-grid">${items.map(item=>artCard(item,{hosted})).join('')}</div></section>`;
 }
 export function createCharacterArtArchive({host,fetchJSON,isActive,hosted=false,sourceOnline=()=>true,getEntities=()=>[],getURL=()=>location.href,replaceURL=url=>history.replaceState(null,'',url)}){
   let catalog,pending,version=0,loadVersion=0,query='',pack='',scope='all',view='characters',type='',dialog;
-  const selectedArt=id=>(catalog?.items||[]).find(item=>item.id===(catalog?.retiredArtIds?.[id]||id));
+  const selectedArt=id=>[...(catalog?.items||[]),...(catalog?.legacyRobotArt||[])].find(item=>item.id===(catalog?.retiredArtIds?.[id]||id));
   const heading=()=>`<div class="library-heading"><h1>${view==='weapons'?'Weapons · 무기':'캐릭터 원화'}</h1></div>`;
   const sourceNote=()=>catalog?.mediaStorage==='site'?'<p class="character-art-source-note">원화 이미지는 사이트에 보관되어 원본 서비스 연결 없이 볼 수 있습니다.</p>':`<p class="character-art-source-note" data-source-message>${sourceOnline()?'':'원본 서버가 연결되면 이미지가 표시됩니다. 목록과 선정 상태는 계속 볼 수 있습니다.'}</p>`;
   async function load({refresh=false,signal}={}){
@@ -92,7 +92,7 @@ export function createCharacterArtArchive({host,fetchJSON,isActive,hosted=false,
     const buttons=(values,current,attribute,all)=>`<button type="button" ${attribute}="" aria-pressed="${!current}">${all}</button>${values.map(([id,label,count])=>`<button type="button" ${attribute}="${esc(id)}" aria-pressed="${current===id}">${esc(label)}${count!=null?' · '+count:''}</button>`).join('')}`;
     const typeItems=filterArt(catalog,{scope,view,pack});
     const weaponFilters=view==='weapons'?`<search aria-label="무기 필터"><div class="character-art-filters weapon-types" role="group" aria-label="무기 유형">${buttons(weaponTypes.map(([id,label])=>[id,label,typeItems.filter(item=>weaponType(item)===id).length]).filter(([id,,count])=>count||id===type),type,'data-weapon-type','전체 무기')}</div><div class="character-art-filters weapon-pack-filters" role="group" aria-label="무기 컬렉션">${buttons(packs.map(([id,group])=>[id,group.name]),pack,'data-weapon-pack','모든 컬렉션')}</div></search>`:'';
-    const cards=pack==='DynamicRobot'?['factory-robot','robot-company'].map(family=>`<section><h2>${family==='factory-robot'?'Factory 공개 납품 · 3종':'RobotCompany · 팀 로봇 10종'}</h2><div class="character-art-grid">${rows.filter(item=>item.productionFamily===family).map(item=>artCard(item,{hosted})).join('')||'<p class="empty">검색 결과가 없습니다.</p>'}</div></section>`).join(''):`<div class="character-art-grid">${rows.map(item=>artCard(item,{hosted})).join('')||'<p class="empty">이 조건에 맞는 원화가 없습니다.</p>'}</div>`;
+    const cards=(pack==='DynamicRobot'?'<h2>RobotCompany · 부서별 로봇 10종</h2>':'')+`<div class="character-art-grid">${rows.map(item=>artCard(item,{hosted})).join('')||'<p class="empty">이 조건에 맞는 원화가 없습니다.</p>'}</div>`;
     host.innerHTML=`${heading()}<section class="character-art-archive">${weaponFilters}<div class="catalog-results">${view==='weapons'?'':filter}<p class="character-art-results" role="status">${rows.length}개 ${view==='weapons'?'무기':'원화'}</p></div>${sourceNote()}${cards}</section>`;
   }
   host.addEventListener('click',event=>{

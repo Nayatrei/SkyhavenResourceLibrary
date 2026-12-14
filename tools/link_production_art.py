@@ -21,7 +21,26 @@ def sha(path):
     return result.hexdigest()
 
 
-def publish(site, sources, receipt):
+def attach_previews(people, previews):
+    # An explicit release list is the only source of Unity previews. A delivery is not a release.
+    if len(previews)!=45 or len({v['id'] for v in previews})!=45 or len({v['sha256'] for v in previews})!=45:
+        raise ValueError('Expected 45 distinct approved Unity previews')
+    for preview in previews:
+        key = preview['id']
+        person = people[key]
+        digest = preview['sha256']
+        expected = f'https://comfy.genesisframeworks.com/comfy/skyhaven/files/Library/Characters/UC-{key}/Web/{digest}.glb'
+        if (not re.fullmatch('[a-z0-9-]+',key) or not re.fullmatch('[a-f0-9]{64}',digest)
+                or not re.fullmatch('[a-f0-9]{64}',preview['sourceHash']) or preview['url']!=expected
+                or preview['art']!=person['artwork']['modeling']['sourceHash']
+                or type(preview['bytes']) is not int or preview['bytes']<=0):
+            raise ValueError('Unity preview identity or content mismatch: '+key)
+        person['production'].update(publicationKind='unity-preview',publicModelUrl=expected,
+            webModel={k:preview[k] for k in ('sha256','bytes','sourceHash','art')},
+            note='RPG_Lab 프리팹에 연결된 모델을 웹용 GLB로 변환했습니다. 게임 내 동작과 최종 품질 검수는 별도입니다.')
+
+
+def publish(site, sources, receipt, unity_models=None):
     site, sources = Path(site), Path(sources)
     cast = read(sources/'Uncharted-Model-Art-Crosswalk.json')
     finals = read(sources/'DynamicRobot-Final-Art-Crosswalk.json')
@@ -59,6 +78,9 @@ def publish(site, sources, receipt):
         return dict(kind=kind,name=path.name,sourceHash=source['sha256'],bytes=path.stat().st_size)
 
     people = {person['id']:person for person in uc['characters']}
+    previews = read(unity_models) if unity_models else [
+        dict(id=key,url=p['production']['publicModelUrl'],**p['production']['webModel'])
+        for key,p in people.items() if p.get('production',{}).get('publicationKind')=='unity-preview']
     if len(cast['members'])!=74 or len({m['publicId'] for m in cast['members']})!=74:
         raise ValueError('Expected 74 explicit production identities')
     for member in cast['members']:
@@ -97,12 +119,17 @@ def publish(site, sources, receipt):
     if uc['counts']!=dict(characters=148,covers=26,busts=148,modeling=74,production=74):
         raise ValueError('Unexpected Uncharted coverage: '+str(uc['counts']))
 
+    attach_previews(people,previews)
+    uc['counts']['publicModels'] = len(previews)
+
     retired = set(finals['retireArtIds'])
     archive['items'] = [item for item in archive['items'] if item['id'] not in retired and not item.get('productionFamily') in {'factory-robot','robot-company'}]
+    # Preserve old bookmarks without listing the three Factory studies as departments.
+    archive['legacyRobotArt'] = []
     for member in finals['members']:
         descriptor,width,height = image(member['art'],'archive')
         model_file = model(member['model'],'staticFBX')
-        archive['items'].append(dict(id='DynamicRobot:'+member['id'],identityId=member['id'],assetId=member['publicId'],
+        archive['legacyRobotArt'].append(dict(id='DynamicRobot:'+member['id'],identityId=member['id'],assetId=member['publicId'],
             name=member['display'],pack='DynamicRobot',package='DynamicRobot · Factory 납품 3종',game='skyhaven',
             role='제작 원화',version=member.get('production','V01/SQ'),width=width,height=height,
             original=descriptor,preview=descriptor,productionFamily='factory-robot',productionModel=model_file,
@@ -136,8 +163,11 @@ def publish(site, sources, receipt):
             publishedModel={**public,'provider':'live-office','extension':'glb','name':url.split('/')[-1].split('?')[0],'externalOnly':True,'viewUrl':page['viewUrl']},
             status='Live Office 공개 애니메이션 모델',approvalKind='production-reference',
             reason='팀별 제작 원화와 기존 Live Office 공개 모델을 연결합니다. 3DFactory 최종 승격과 Unity Humanoid 판정은 별도입니다.'))
+    robots = [i for i in archive['items'] if i['pack']=='DynamicRobot']
+    if len(robots)!=10 or len({i['id'] for i in robots})!=10 or not all(i.get('productionFamily')=='robot-company' for i in robots):
+        raise ValueError('Expected ten distinct department robots')
     archive['counts'] = dict(items=len(archive['items']),characters=sum(i['pack'] not in {'Common','BanditWeapons'} for i in archive['items']),equipment=212)
-    archive['packs']['DynamicRobot']['description'] = 'Factory 공개 납품 3종 · RobotCompany 팀 로봇 10종'
+    archive['packs']['DynamicRobot']['description'] = 'RobotCompany · 부서별 로봇 10종'
     # Source and public model verification above completes before publishing any output.
     for relative,path in files.items():
         target = site/relative
@@ -155,7 +185,7 @@ def publish(site, sources, receipt):
         revisions[key] = hashlib.sha256(body.encode()).hexdigest()
         spec[key]['revision'] = revisions[key]
     (site/'index.html').write_text(html[:match.start(2)]+json.dumps(spec,ensure_ascii=False)+html[match.end(2):],encoding='utf-8',newline='\n')
-    record = dict(uncharted=uc['counts'],robots=13,files=verified,publicModels=responses,revisions=revisions)
+    record = dict(uncharted=uc['counts'],robots=len(robots),files=verified,publicModels=responses,revisions=revisions)
     Path(receipt).write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding='utf-8')
     return {k:v for k,v in record.items() if k not in {'files','publicModels'}}
 
@@ -164,5 +194,6 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--site',type=Path,default=Path(__file__).resolve().parents[1])
     parser.add_argument('--sources',type=Path,required=True)
+    parser.add_argument('--unity-models',type=Path,help='Verified release records for the 45 RPG_Lab characters')
     parser.add_argument('--receipt',type=Path,required=True)
     print(json.dumps(publish(**vars(parser.parse_args())),ensure_ascii=False))
