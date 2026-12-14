@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {artMatchesEntity,artModelLinks,connectProductionArt} from './skyhaven-production-art.mjs';
 import {filterArt,linkedArt} from './skyhaven-character-art.mjs';
 
@@ -23,6 +24,10 @@ test('art-only identities get one preparation card, with no invented playable va
 });
 test('published roster preserves old URLs and distinguishes 200 Common designs from 410 production options',()=>{
   const catalog=JSON.parse(readFileSync(new URL('../artwork/catalog.json',import.meta.url),'utf8'));
+  const bytes=readFileSync(new URL('../artwork/catalog.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const deployment=JSON.parse(html.match(/<script type="application\/json" id="skyhaven-deployment">(.*?)<\/script>/s)[1]);
+  assert.equal(deployment.characterArt.revision,createHash('sha256').update(bytes).digest('hex'));
   const common=filterArt(catalog,{pack:'Common'});
   assert.equal(common.length,200);assert.equal(new Set(common.map(x=>x.identityId)).size,200);
   assert.equal(common.reduce((n,x)=>n+x.productionVariants.length,0),410);

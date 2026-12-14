@@ -191,7 +191,7 @@ def reconcile(site, project, art_source, archive, expansion, bust_qa, weapons, l
         if digest(target)!=sha:
             raise ValueError('Artwork copy failed')
     body = json.dumps(result,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
-    output.write_text(body,encoding='utf-8')
+    output.write_text(body,encoding='utf-8',newline='\n')
     index = site/'index.html'
     html = index.read_text(encoding='utf-8')
     pattern = r'(<script type="application/json" id="skyhaven-deployment">)(.*?)(</script>)'
