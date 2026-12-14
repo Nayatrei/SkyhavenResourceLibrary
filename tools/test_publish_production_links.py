@@ -4,10 +4,22 @@ from pathlib import Path
 import tempfile
 import unittest
 from PIL import Image
-from link_production_art import publish
+from link_production_art import attach_previews, publish
 
 
 class PublicationBoundary(unittest.TestCase):
+    def test_only_matching_profiles_can_receive_the_released_previews(self):
+        uc = json.loads((Path(__file__).resolve().parents[1]/'artwork/uncharted.json').read_text(encoding='utf8'))
+        people = {p['id']:p for p in uc['characters']}
+        previews = [dict(id=k,url=p['production']['publicModelUrl'],**p['production']['webModel'])
+                    for k,p in people.items() if p.get('production',{}).get('publicationKind')=='unity-preview']
+        attach_previews(people,previews)
+        for invalid in (previews[:-1],previews+[previews[0]],previews[:-1]+[previews[0]],
+                        [dict(previews[0],url='https://example.com/unapproved.glb')]+previews[1:],
+                        [dict(previews[0],art=previews[1]['art'])]+previews[1:]):
+            with self.assertRaises(ValueError):
+                attach_previews(people,invalid)
+
     def test_changed_source_and_media_collision_leave_catalog_and_index_untouched(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

@@ -69,7 +69,7 @@ export function readState(url){
   return {scope,query:p.get('q')||'',group:p.get('group')||'',motionQuery:p.get('motion')||'',motionPack:p.get('pack')||'',motionLabel:p.get('motionCategory')||'',variant:p.get('variant')||''};
 }
 export function filterEntities(entities,{scope='all',query='',group=''},category){
-  return entities.filter(e=>e.category===category&&inLibraryScope(e,scope)&&(!group||e.group===group)&&matches([e.name,e.group,e.aliases],query));
+  return entities.filter(e=>!e.archivedRobot&&e.category===category&&inLibraryScope(e,scope)&&(!group||e.group===group)&&matches([e.name,e.group,e.aliases],query));
 }
 export function filterPacks(packs,{scope='all',query='',group=''},category){
   return packs.filter(pack=>packInSection(pack,category)&&inLibraryScope(pack,scope)&&(!group||pack.group===group)&&matchesPack(pack,query,category));
