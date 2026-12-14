@@ -56,7 +56,9 @@ test('published roster preserves old URLs and distinguishes 200 Common designs f
   assert.equal(catalog.items.filter(i=>i.id.startsWith('Steampunk_Kumana_')).length,10);
   assert(catalog.items.filter(i=>i.pack==='SteampunkTown').every(i=>i.assetId&&i.unity?.prefab?.guid));
   assert.equal(catalog.items.filter(i=>i.pack==='SteampunkTown'&&!i.id.startsWith('Steampunk_Kumana_')&&i.approvalKind==='accepted').length,10);
-  assert.equal(catalog.items.find(i=>i.id==='Dynamic_Robot_Original_Soft').approvalKind,'accepted');
+  assert.equal(catalog.items.filter(i=>i.productionFamily==='factory-robot').length,3);
+  assert.equal(catalog.items.filter(i=>i.productionFamily==='robot-company').length,10);
+  assert(!catalog.items.some(i=>i.id==='Dynamic_Robot_Original_Soft'));
   for(const item of catalog.items.filter(x=>x.unity)){
     assert.doesNotMatch(JSON.stringify(item.unity),/[A-Z]:[\\/]|Assets\//);
     assert.equal(item.unity.prefab.guid.length,32);

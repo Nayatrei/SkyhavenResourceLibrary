@@ -1,4 +1,4 @@
-const packs=new Set(['Village','BanditCamp','HarborTown','Common','SteampunkTown']);
+const packs=new Set(['Village','BanditCamp','HarborTown','Common','SteampunkTown','DynamicRobot']);
 const key=value=>String(value||'').replace(/[^a-z0-9]/gi,'').toLowerCase();
 export function artMatchesEntity(item,entity){
   if(typeof entity==='string')return item.assetId===entity;
@@ -20,17 +20,19 @@ export function connectProductionArt(catalog,archive){
     for(const entity of matches){
       // Add current project evidence without replacing the published model or its validation.
       entity.unity=item.unity||entity.unity;
+      if(item.productionFamily==='factory-robot'&&entity.factoryFinal&&entity.variants.some(v=>v.model.sourceHash===item.productionModel.sourceHash))entity.libraryScope='skyhaven';
       if(['Village','BanditCamp','HarborTown'].includes(item.pack)&&item.game==='skyhaven'&&(entity.factoryFinal||entity.factoryReview))entity.libraryScope='skyhaven';
     }
     if(seen.has(identity))continue;
     seen.add(identity);
     if(matches.length)continue;
     entities.push({id:item.assetId,name:item.kind==='equipment'?item.identityId:item.name,
-      identityId:item.identityId,group:item.pack,category:'characters',game:'skyhaven',libraryScope:'skyhaven',
+      identityId:item.identityId,group:item.pack,category:item.kind==='equipment'?'weapons':'characters',game:'skyhaven',libraryScope:'skyhaven',
       origin:'Production art',artOnly:true,kind:item.kind||'character',cover:item.preview,
       aliases:[item.name,item.nameKo,item.identityId,item.role,item.description,item.unity?.prefab?.name].filter(Boolean),
       variants:[],related:[],relatedCount:0,unity:item.unity,productionVariants:item.productionVariants,
-      status:'원화·제작 자료 등록 · 공개 모델 연결 대기'});
+      publishedModel:item.publishedModel,
+      status:item.publishedModel?'Live Office 공개 모델 · 외부 열람':'원화·제작 자료 등록 · 공개 모델 연결 대기'});
   }
   return {...catalog,entities};
 }

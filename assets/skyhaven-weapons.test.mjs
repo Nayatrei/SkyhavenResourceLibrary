@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+import {weaponType,legacyWeaponsURL} from './skyhaven-weapons.mjs';
+import {filterArt,createCharacterArtArchive} from './skyhaven-character-art.mjs';
+import {connectProductionArt} from './skyhaven-production-art.mjs';
+import {commandNavigation} from './skyhaven-command.mjs';
+const catalog=JSON.parse(readFileSync(new URL('../artwork/catalog.json',import.meta.url)));
+
+test('212 weapons preserve designs, ammo and production links without appearing as characters',()=>{
+  const weapons=filterArt(catalog,{view:'weapons'}),counts={};
+  for(const item of weapons)counts[weaponType(item)]=(counts[weaponType(item)]||0)+1;
+  assert.deepEqual(counts,{sword:84,axe:1,shield:1,spear:71,bow:2,ammo:2,blunt:1,firearm:50});
+  assert.equal(new Set(weapons.map(i=>i.id)).size,212);
+  assert.equal(filterArt(catalog,{view:'characters'}).some(i=>weapons.includes(i)),false);
+  const entities=connectProductionArt({entities:[]},catalog).entities;
+  assert.equal(entities.filter(e=>e.category==='weapons').length,200);
+  assert(!entities.some(e=>e.group==='Common'&&e.category==='characters'));
+  const nav=new JSDOM(commandNavigation()).window.document;
+  assert.equal(nav.querySelector('a[data-library-view=weapons]').getAttribute('href'),'#weapons');
+  assert.equal(nav.querySelector('a[data-library-view=weapons]').closest('details'),null);
+  assert(legacyWeaponsURL('https://site.example/?artPack=BanditWeapons#characters/art'));
+});
+
+test('Weapons overrides DK scope, combines type/pack/search, restores URL and shows prefab evidence',async()=>{
+  const d=new JSDOM('<main></main>',{url:'https://site.example/?scope=dk4#weapons'});
+  d.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  d.window.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new d.window.Event('close'));};
+  const host=d.window.document.querySelector('main');
+  const view=createCharacterArtArchive({host,fetchJSON:async()=>catalog,isActive:()=>true,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url)});
+  await view.render({view:'weapons',scope:'dk4'});
+  assert.match(host.querySelector('[role=status]').textContent,/212개 무기/);
+  assert(host.querySelector('search[aria-label="무기 필터"]'));
+  host.querySelector('[data-weapon-type=spear]').click();
+  assert.match(host.querySelector('[role=status]').textContent,/71개/);
+  assert.equal(d.window.document.activeElement.dataset.weaponType,'spear');
+  host.querySelector('[data-weapon-pack=Common]').click();
+  assert.match(host.querySelector('[role=status]').textContent,/70개/);
+  await view.render({view:'weapons',scope:'dk4',search:'SP-01-01'});
+  assert.equal(host.querySelectorAll('.character-art-card').length,1);
+  await view.render({view:'weapons',selectedId:'Common:SP-01-01',search:'SP-01-01'});
+  assert.match(host.querySelector('dialog').textContent,/Prefab GUID/);
+  assert.match(host.querySelector('dialog').textContent,/같은 디자인의 납품 옵션/);
+  view.hide();
+  d.window.history.replaceState(null,'','?scope=dk4&weaponType=ammo&artPack=BanditWeapons#weapons');
+  await view.render({view:'weapons'});
+  assert.equal(host.querySelectorAll('.character-art-card').length,2);
+  assert.equal(host.querySelector('[data-weapon-type=ammo]').getAttribute('aria-pressed'),'true');
+  view.hide();d.window.close();
+});

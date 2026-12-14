@@ -57,7 +57,7 @@ body.catalog-shell {
 #navigation, .scope-filters { display: flex; gap: 4px; min-width: 0; }
 #navigation { margin: 0; overflow: visible; }
 .catalog-menu { position: relative; min-width: 0; }
-.catalog-menu > summary, .scope-filters button, .catalog-shell select {
+.catalog-menu > summary, .catalog-menu.catalog-link, .scope-filters button, .catalog-shell select {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid #53605f;
@@ -67,19 +67,20 @@ body.catalog-shell {
   font: 600 .875rem/1.25 'Segoe UI', sans-serif;
 }
 
-.catalog-menu > summary {
+.catalog-menu > summary, .catalog-menu.catalog-link {
   display: flex;
   align-items: center;
   gap: 8px;
   list-style: none;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .catalog-menu > summary::-webkit-details-marker { display: none; }
 .catalog-menu .rts-symbol { width: 24px; height: 24px; flex-basis: 24px; }
 .catalog-menu .catalog-chevron { width: 16px; height: 16px; margin-inline-start: auto; }
 .catalog-menu[open] .catalog-chevron { transform: rotate(180deg); }
-.catalog-menu.current > summary, .scope-filters button[aria-pressed="true"] {
+.catalog-menu.current > summary, .catalog-menu.catalog-link[aria-current="page"], .scope-filters button[aria-pressed="true"] {
   background: #443824;
   border-color: #d4ac69;
   color: #fff0cf;

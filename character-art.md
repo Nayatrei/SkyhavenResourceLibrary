@@ -52,3 +52,16 @@ py -3 tools/reconcile_character_packs.py `
 Common은 200개 기획 ID(창 70·칼 80·화승총풍 소품 50)입니다. 길이 등을 포함한 납품 GLB 410종은 같은 디자인의 옵션이며 별도 410개 캐릭터로 올리지 않습니다. 20장 원화의 행·열을 카드에서 표시하며 원본 시트를 그대로 보관합니다. 기존 BanditWeapons 12개 및 기존 원화 ID·URL을 보존합니다. 공개 JSON에는 로컬 절대 경로를 넣지 않고 제품명·GUID·SHA만 기록합니다. 자세한 경로 대조는 비공개 receipt에 남습니다.
 
 2026-12-14 표시 교정: 신작 도적단 6명은 Body-Inputs의 무장 없는 정면을 게시합니다. Bram/Hazel은 V04만 남기고 구형 원화 링크는 V04 별칭으로 연결합니다. 구형 원화 이력은 비공개 검증 기록과 Git에 보존하며, 해당 교정에서 무참조가 된 정적 미디어만 사이트에서 제거합니다. 쿠마나 SD10은 SteampunkTown 원화에 합류하며 현재 20개 Prefab/참조 FBX를 GUID와 SHA로 대조합니다. 원화 선정 문구는 같은 이미지 SHA의 최종 선정 근거만 반영하고 모델 승인으로 전파하지 않습니다.
+# 무기·로봇 제작 연결
+
+상단 Weapons의 직접 주소는 `#weapons`입니다. 유형 pill과 컬렉션 pill, 검색을 함께 적용합니다. Common 200개 디자인과 BanditWeapons 12개(화살·볼트 포함)는 기존 ID를 유지합니다. 이전 `?artPack=Common#characters/art` 및 BanditWeapons 주소도 무기 목록으로 연결합니다. 일반 캐릭터 원화에는 무기를 중복 표시하지 않습니다. Common 상세에서 실제 Prefab GUID와 참조 모델 SHA, 한 디자인의 길이 옵션을 확인합니다.
+
+DynamicRobot은 현재 Factory 최종 피드의 제작 원화 3종과 RobotCompany 팀 원화 10종으로 나눕니다. 팀 로봇의 기본 모델 링크는 각 부서의 기존 Live Office 페이지이며 GLB 링크는 별도 제공합니다. 해당 공개 GLB를 Skyhaven에 복사하거나 내부 미리보기로 임베드하지 않습니다. 모델 원화와 3/4 실제 캡처는 별도로 표시합니다.
+
+기존 팩 게시 후 다음 제작 연결 단계를 실행합니다. 입력은 지정 담당자가 확정한 `Uncharted-Model-Art-Crosswalk.json`, `Castile-Bust-Delivery.json`, `DynamicRobot-Final-Art-Crosswalk.json`, `RobotCompany-Team-Art-Crosswalk.json`, `RobotCompany-Office-Links.json`입니다. 모든 이미지·제작 모델 원본 SHA와 공개 팀 모델 SHA, 팀 페이지의 부서 계약을 검사한 다음 정적 원화와 메타데이터만 게시합니다. 실패하면 수동 출력 교체로 우회하지 않습니다.
+
+```powershell
+python tools/link_production_art.py --sources <확정-교차대조-폴더> --receipt <비공개-검증기록.json>
+python -m unittest discover -s tools -p 'test_publish*.py'
+npm test
+```

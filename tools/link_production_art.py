@@ -1,0 +1,168 @@
+"""Bind explicitly delivered production art to existing public identities (no model copies)."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import urllib.request
+from PIL import Image
+
+
+def read(path):
+    return json.loads(Path(path).read_text(encoding='utf-8-sig'))
+
+
+def sha(path):
+    result = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for block in iter(lambda: stream.read(4*1024*1024), b''):
+            result.update(block)
+    return result.hexdigest()
+
+
+def publish(site, sources, receipt):
+    site, sources = Path(site), Path(sources)
+    cast = read(sources/'Uncharted-Model-Art-Crosswalk.json')
+    finals = read(sources/'DynamicRobot-Final-Art-Crosswalk.json')
+    teams = read(sources/'RobotCompany-Team-Art-Crosswalk.json')
+    office = {m['id']:m for m in read(sources/'RobotCompany-Office-Links.json')['members']}
+    busts = read(sources/'Castile-Bust-Delivery.json')
+    uc, archive = read(site/'artwork/uncharted.json'), read(site/'artwork/catalog.json')
+    files, verified, responses = {}, [], []
+
+    def check(source):
+        path = Path(source['path'])
+        expected = source['sha256']
+        if not re.fullmatch('[a-f0-9]{64}', expected) or sha(path)!=expected:
+            raise ValueError('Production source changed: '+str(path))
+        verified.append(dict(path=str(path), sha256=expected, bytes=path.stat().st_size))
+        return path
+
+    def image(source, project='uncharted', status='delivered'):
+        path = check(source)
+        if path.suffix.lower() not in {'.png','.jpg','.jpeg','.webp'}:
+            raise ValueError('Unsupported artwork')
+        with Image.open(path) as opened:
+            width, height = opened.size
+            opened.verify()
+        relative = 'artwork/'+('media' if project=='archive' else project+'/media')+'/'+source['sha256']+path.suffix.lower()
+        if (site/relative).exists() and sha(site/relative)!=source['sha256']:
+            raise ValueError('Media collision')
+        files[relative] = path
+        if project=='archive':
+            return dict(path=path.name,url='/'+relative,storage='site',sourceHash=source['sha256'],size=path.stat().st_size),width,height
+        return dict(url=relative,sourceHash=source['sha256'],mediaHash=source['sha256'],width=width,height=height,status=status,storage='site')
+
+    def model(source, kind):
+        path = check(source)
+        return dict(kind=kind,name=path.name,sourceHash=source['sha256'],bytes=path.stat().st_size)
+
+    people = {person['id']:person for person in uc['characters']}
+    if len(cast['members'])!=74 or len({m['publicId'] for m in cast['members']})!=74:
+        raise ValueError('Expected 74 explicit production identities')
+    for member in cast['members']:
+        key = member['publicId']
+        if key not in people:
+            if member['existingCard']:
+                raise ValueError('Existing Uncharted identity missing: '+key)
+            faction = 'hwalbindang' if key=='uc-gildong-00' else 'arua' if key.startswith('uc-arua-') else 'kumana'
+            if not any(f['id']==faction for f in uc['factions']):
+                uc['factions'].append(dict(id=faction,name={'arua':'아루아','kumana':'쿠마나'}[faction]))
+            people[key] = dict(id=key,name=member.get('nameKo') or member['name'],nameEn=member.get('nameEn') or member['name'],
+                role='npc',roleLabel='홍길동 · 활빈당' if key=='uc-gildong-00' else '아루아 세력' if faction=='arua' else '쿠마나 세력',
+                protagonistId='uc-hong-jin' if key=='uc-gildong-00' else '',factionId=faction,
+                region='율도국 편' if key=='uc-gildong-00' else '세력 캐릭터',summary='',
+                artwork={mode:image(member[mode],status='delivered') for mode in ('cover','bust')})
+        person = people[key]
+        if not member['existingCard']:
+            for mode in ('cover','bust'):
+                incoming = image(member[mode])
+                if person['artwork'][mode]['sourceHash']!=incoming['sourceHash']:
+                    raise ValueError('Published new cast artwork differs from source')
+        person['artwork']['modeling'] = image(member['modelingArt'])
+        person['production'] = dict(identityId=member['id'],version=member['version'],quality=member['quality'],
+            candidate=member['candidate'],status=member['status'],publicationKind='unpublished',
+            publicModelUrl=None,files=[model(member[k],k) for k in ('staticGLB','staticFBX','rigFBX') if member.get(k)],
+            note='제작 납품 기록 · 공개 3D 연결 대기. 리깅 검토와 Unity 실행 판정은 별도입니다.')
+    for member in busts['members']:
+        person = people[member['publicId']]
+        if person['artwork'].get('bust') and person['artwork']['bust']['sourceHash']!=member['delivery']['sha256']:
+            raise ValueError('Would replace an existing Castile bust')
+        person['artwork']['bust'] = image(member['delivery'],status='review-art')
+    uc['characters'] = list(people.values())
+    uc['counts'] = dict(characters=len(people),covers=sum(bool(p['artwork'].get('cover')) for p in people.values()),
+        busts=sum(bool(p['artwork'].get('bust')) for p in people.values()),modeling=sum(bool(p['artwork'].get('modeling')) for p in people.values()),
+        production=sum(bool(p.get('production')) for p in people.values()))
+    if uc['counts']!=dict(characters=148,covers=26,busts=148,modeling=74,production=74):
+        raise ValueError('Unexpected Uncharted coverage: '+str(uc['counts']))
+
+    retired = set(finals['retireArtIds'])
+    archive['items'] = [item for item in archive['items'] if item['id'] not in retired and not item.get('productionFamily') in {'factory-robot','robot-company'}]
+    for member in finals['members']:
+        descriptor,width,height = image(member['art'],'archive')
+        model_file = model(member['model'],'staticFBX')
+        archive['items'].append(dict(id='DynamicRobot:'+member['id'],identityId=member['id'],assetId=member['publicId'],
+            name=member['display'],pack='DynamicRobot',package='DynamicRobot · Factory 납품 3종',game='skyhaven',
+            role='제작 원화',version=member.get('production','V01/SQ'),width=width,height=height,
+            original=descriptor,preview=descriptor,productionFamily='factory-robot',productionModel=model_file,
+            **({'modelCapture':image(member['preview'],'archive')[0]} if member.get('preview') else {}),
+            status='공개 최종 FBX 연결',approvalKind='production-reference',reason='현재 공개 모델의 제작 입력 원화입니다. 원화와 모델 검증 범위는 별도입니다.'))
+    for member in teams['members']:
+        descriptor,width,height = image(member['art'],'archive')
+        static_file = model(member['staticFBX'],'staticFBX')
+        public = member['publicAnimatedGLB']
+        page = office[member['id']]
+        if page['department']!=member['department'] or page['asset']!=public or not re.fullmatch(r'https://www\.genesisframeworks\.com/team/[a-z-]+\.html',page['viewUrl']):
+            raise ValueError('Office identity or model mismatch')
+        with urllib.request.urlopen(page['viewUrl'],timeout=45) as response:
+            page_body = response.read().decode('utf-8')
+            department = page['viewUrl'].rsplit('/',1)[1].removesuffix('.html')
+            if 'data-office-host' not in page_body or 'data-department="'+department+'"' not in page_body:
+                raise ValueError('Wrong Live Office department page')
+        url = public['url']
+        if not re.fullmatch(r'https://www\.genesisframeworks\.com/uploads/team/models/[a-z-]+-animated\.glb\?v=[a-f0-9]{12}',url):
+            raise ValueError('Unregistered Live Office model URL')
+        with urllib.request.urlopen(urllib.request.Request(url,headers={'Origin':'https://skyhaven.genesisframeworks.com'}),timeout=45) as response:
+            data = response.read()
+            cors = response.headers.get('Access-Control-Allow-Origin')
+        if hashlib.sha256(data).hexdigest()!=public['sha256'] or len(data)!=public['bytes'] or data[:4]!=b'glTF':
+            raise ValueError('Live Office model changed: '+member['id'])
+        responses.append(dict(id=member['id'],url=url,sha256=public['sha256'],bytes=len(data),cors=cors))
+        archive['items'].append(dict(id='RobotCompany:'+member['id'],identityId=member['id'],assetId='office:'+member['id'],
+            name=member['id'].split('_',1)[1],pack='DynamicRobot',package='RobotCompany · 팀 로봇 10종',game='skyhaven',
+            role=member['department']+' 팀',version=member['modelVersion'],width=width,height=height,
+            original=descriptor,preview=descriptor,productionFamily='robot-company',productionModel=static_file,
+            publishedModel={**public,'provider':'live-office','extension':'glb','name':url.split('/')[-1].split('?')[0],'externalOnly':True,'viewUrl':page['viewUrl']},
+            status='Live Office 공개 애니메이션 모델',approvalKind='production-reference',
+            reason='팀별 제작 원화와 기존 Live Office 공개 모델을 연결합니다. 3DFactory 최종 승격과 Unity Humanoid 판정은 별도입니다.'))
+    archive['counts'] = dict(items=len(archive['items']),characters=sum(i['pack'] not in {'Common','BanditWeapons'} for i in archive['items']),equipment=212)
+    archive['packs']['DynamicRobot']['description'] = 'Factory 공개 납품 3종 · RobotCompany 팀 로봇 10종'
+    # Source and public model verification above completes before publishing any output.
+    for relative,path in files.items():
+        target = site/relative
+        target.parent.mkdir(parents=True,exist_ok=True)
+        if sha(path)!=Path(relative).stem:raise ValueError('Artwork source changed during publication')
+        if not target.exists():shutil.copy2(path,target)
+        if sha(target)!=Path(relative).stem:raise ValueError('Artwork copy failed')
+    html = (site/'index.html').read_text(encoding='utf-8')
+    match = re.search(r'(<script type="application/json" id="skyhaven-deployment">)(.*?)(</script>)',html,re.S)
+    spec = json.loads(match[2])
+    revisions = {}
+    for filename,payload,key in [('uncharted.json',uc,'unchartedArt'),('catalog.json',archive,'characterArt')]:
+        body = json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
+        (site/'artwork'/filename).write_text(body,encoding='utf-8',newline='\n')
+        revisions[key] = hashlib.sha256(body.encode()).hexdigest()
+        spec[key]['revision'] = revisions[key]
+    (site/'index.html').write_text(html[:match.start(2)]+json.dumps(spec,ensure_ascii=False)+html[match.end(2):],encoding='utf-8',newline='\n')
+    record = dict(uncharted=uc['counts'],robots=13,files=verified,publicModels=responses,revisions=revisions)
+    Path(receipt).write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding='utf-8')
+    return {k:v for k,v in record.items() if k not in {'files','publicModels'}}
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--site',type=Path,default=Path(__file__).resolve().parents[1])
+    parser.add_argument('--sources',type=Path,required=True)
+    parser.add_argument('--receipt',type=Path,required=True)
+    print(json.dumps(publish(**vars(parser.parse_args())),ensure_ascii=False))
