@@ -20,6 +20,7 @@ export function connectProductionArt(catalog,archive){
     for(const entity of matches){
       // Add current project evidence without replacing the published model or its validation.
       entity.unity=item.unity||entity.unity;
+      if(item.game==='skyhaven'&&(entity.factoryFinal||entity.factoryReview))entity.libraryScope='skyhaven';
     }
     if(seen.has(identity))continue;
     seen.add(identity);

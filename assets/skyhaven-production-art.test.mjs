@@ -6,8 +6,8 @@ import {artMatchesEntity,artModelLinks,connectProductionArt} from './skyhaven-pr
 import {filterArt,linkedArt} from './skyhaven-character-art.mjs';
 
 const art={id:'Bram-V04',identityId:'Bram',assetId:'character:Bram',pack:'Village',name:'Bram',
-  preview:{url:'/artwork/media/art.png',storage:'site'},unity:{prefab:{guid:'abc'},models:[]}};
-const final={id:'factory:old-stable-id',name:'Bram',group:'Village',productionVersion:'V01',factoryFinal:true,variants:[{id:'V01'}]};
+  game:'skyhaven',preview:{url:'/artwork/media/art.png',storage:'site'},unity:{prefab:{guid:'abc'},models:[]}};
+const final={id:'factory:old-stable-id',name:'Bram',group:'Village',libraryScope:'remake',productionVersion:'V01',factoryFinal:true,variants:[{id:'V01'}]};
 test('fixed identity binds versioned models without promoting art V04 or conflating packs',()=>{
   assert.equal(artMatchesEntity(art,final),true);
   assert.equal(artMatchesEntity(art,{...final,group:'HarborTown'}),false);
@@ -15,6 +15,7 @@ test('fixed identity binds versioned models without promoting art V04 or conflat
   const catalog=connectProductionArt({entities:[final]}, {items:[art]});
   assert.equal(catalog.entities.length,1);assert.equal(final.productionVersion,'V01');
   assert.equal(final.variants[0].id,'V01');assert.equal(final.unity.prefab.guid,'abc');
+  assert.equal(final.libraryScope,'skyhaven');
   assert.match(linkedArt({items:[art]},final),/Bram/);
 });
 test('art-only identities get one preparation card, with no invented playable variant',()=>{
