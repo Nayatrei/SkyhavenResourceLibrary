@@ -29,6 +29,17 @@ test('versioned final links and reviewed bust keep independent states in the art
   assert.equal(dialog.querySelector('img[alt="Elara 버스트"]').getAttribute('loading'),'lazy');
   view.hide();d.window.close();
 });
+test('retired art links resolve to the retained V04 without returning a second old card',async()=>{
+  const d=dom(),host=d.window.document.querySelector('main');
+  const retained={...item,id:'Bram-V04',name:'Bram',identityId:'Bram',version:'V04 SQ'};
+  const view=createCharacterArtArchive({host,fetchJSON:async()=>({...catalog,items:[retained],retiredArtIds:{Bram:'Bram-V04'}}),isActive:()=>true,getURL:()=>d.window.location.href});
+  await view.render({selectedId:'Bram'});
+  assert.equal(host.querySelectorAll('.character-art-card').length,1);
+  assert.equal(host.querySelector('dialog').dataset.artId,'Bram-V04');
+  await view.render({selectedId:'Bram'});
+  assert.equal(host.querySelectorAll('dialog').length,1);
+  view.hide();d.window.close();
+});
 test('gallery can browse offline metadata, filter, open direct artwork and preserve 3D link',async()=>{
   const d=dom(),host=d.window.document.querySelector('main');let calls=0;
   const view=createCharacterArtArchive({host,fetchJSON:async path=>{assert.equal(path,ART_API);calls++;return catalog;},isActive:()=>true,hosted:true,sourceOnline:()=>false,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url)});

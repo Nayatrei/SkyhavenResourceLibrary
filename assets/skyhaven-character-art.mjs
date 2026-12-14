@@ -1,5 +1,5 @@
 import {inLibraryScope} from './skyhaven-library-state.mjs?v=20261119-navigation-v1';
-import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=20261214-pack-scopes';
+import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=20261214-art-corrections';
 
 export const ART_API='/comfy/skyhaven/api/library/art-archive';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -23,6 +23,7 @@ export function linkedArt(catalog,identity,{hosted=false}={}){
 }
 export function createCharacterArtArchive({host,fetchJSON,isActive,hosted=false,sourceOnline=()=>true,getEntities=()=>[],getURL=()=>location.href,replaceURL=url=>history.replaceState(null,'',url)}){
   let catalog,pending,version=0,loadVersion=0,query='',pack='',scope='all',dialog;
+  const selectedArt=id=>(catalog?.items||[]).find(item=>item.id===(catalog?.retiredArtIds?.[id]||id));
   const heading='<div class="library-heading"><h1>캐릭터 원화</h1></div>';
   const sourceNote=()=>catalog?.mediaStorage==='site'?'<p class="character-art-source-note">원화 이미지는 사이트에 보관되어 원본 서비스 연결 없이 볼 수 있습니다.</p>':`<p class="character-art-source-note" data-source-message>${sourceOnline()?'':'원본 서버가 연결되면 이미지가 표시됩니다. 목록과 선정 상태는 계속 볼 수 있습니다.'}</p>`;
   async function load({refresh=false,signal}={}){
@@ -56,7 +57,7 @@ export function createCharacterArtArchive({host,fetchJSON,isActive,hosted=false,
     const current=++version,nextPack=new URL(getURL()).searchParams.get('artPack')||'';
     // Opening another art image keeps the roster DOM and its scroll position.
     if(catalog&&!refresh&&host.querySelector('.character-art-archive')&&search===query&&nextPack===pack&&nextScope===scope){
-      const selected=catalog.items.find(item=>item.id===selectedId);if(selected)open(selected);else if(dialog?.open)dialog.close();return;
+      const selected=selectedArt(selectedId);if(selected)open(selected);else if(dialog?.open)dialog.close();return;
     }
     query=search;pack=nextPack;scope=nextScope;
     host.innerHTML=`${heading}<p role="status">원화 목록을 연결하고 있습니다…</p>`;
@@ -65,7 +66,7 @@ export function createCharacterArtArchive({host,fetchJSON,isActive,hosted=false,
       if(!catalog.available){host.insertAdjacentHTML('beforeend','<p>아직 연결된 Character Art Archive가 없습니다.</p>');return;}
       if(pack&&!filterArt(catalog,{pack,scope}).length)pack='';
       draw();
-      const selected=(catalog.items||[]).find(item=>item.id===selectedId);
+      const selected=selectedArt(selectedId);
       if(selected)open(selected);
     }catch(error){if(current===version&&isActive())host.innerHTML=`${heading}<div class="empty"><p>원화 목록을 연결하지 못했습니다.</p><p>${esc(error.message)}</p><button type="button" data-art-retry>다시 연결</button></div>`;}
   }

@@ -3,8 +3,8 @@ import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-fa
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
 import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=20261203-art-categories';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
-import {createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=20261214-pack-scopes';
-import {connectProductionArt} from './skyhaven-production-art.mjs?v=20261214-pack-scopes';
+import {createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=20261214-art-corrections';
+import {connectProductionArt} from './skyhaven-production-art.mjs?v=20261214-art-corrections';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
 import {createUnchartedArt} from './skyhaven-uncharted-art.mjs?v=20261203-art-categories';
 import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';

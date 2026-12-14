@@ -45,7 +45,10 @@ py -3 tools/reconcile_character_packs.py `
   --bust-qa "K:/codex/Teams/Concept/04-records/village-bandit-bust-20261212/verification.json" `
   --weapons "K:/codex/Teams/Character/01-work/generic-equipment-generations-20261203" `
   --links "K:/codex/Teams/Character/04-records/skyhaven-rpg-lab-art-links-20261214" `
+  --kumana "K:/codex/Teams/Character/04-records/uncharted-kumana-steampunk-sd-20261203" `
   --receipt "<개인 작업 기록 폴더>/source-verification.json"
 ```
 
 Common은 200개 기획 ID(창 70·칼 80·화승총풍 소품 50)입니다. 길이 등을 포함한 납품 GLB 410종은 같은 디자인의 옵션이며 별도 410개 캐릭터로 올리지 않습니다. 20장 원화의 행·열을 카드에서 표시하며 원본 시트를 그대로 보관합니다. 기존 BanditWeapons 12개 및 기존 원화 ID·URL을 보존합니다. 공개 JSON에는 로컬 절대 경로를 넣지 않고 제품명·GUID·SHA만 기록합니다. 자세한 경로 대조는 비공개 receipt에 남습니다.
+
+2026-12-14 표시 교정: 신작 도적단 6명은 Body-Inputs의 무장 없는 정면을 게시합니다. Bram/Hazel은 V04만 남기고 구형 원화 링크는 V04 별칭으로 연결합니다. 구형 원화 이력은 비공개 검증 기록과 Git에 보존하며, 해당 교정에서 무참조가 된 정적 미디어만 사이트에서 제거합니다. 쿠마나 SD10은 SteampunkTown 원화에 합류하며 현재 20개 Prefab/참조 FBX를 GUID와 SHA로 대조합니다. 원화 선정 문구는 같은 이미지 SHA의 최종 선정 근거만 반영하고 모델 승인으로 전파하지 않습니다.
