@@ -44,3 +44,5 @@
 .chat-rejection [role=status]:empty,.chat-rejection-log [role=status]:empty{display:none}
 .chat-rejection-log [role=status]{display:block}
 @media(max-width:600px){.chat-review-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.chat-review-grid figure{padding:8px}.chat-review-actor>header{gap:12px}}
+
+.character-art-image.character-art-crop{aspect-ratio:5/1}
