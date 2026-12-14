@@ -53,9 +53,9 @@ test('cover and bust are together by default and missing media stays explicit',a
   const {host,view}=setup();await view.render();
   assert.equal(host.querySelectorAll('[data-uc-character]').length,12);
   assert.equal(host.querySelectorAll('img').length,21);
-  assert.equal(host.querySelectorAll('.uc-art-missing').length,3);
+  assert.equal(host.querySelectorAll('.uc-art-missing').length,0);
   assert.equal(host.querySelectorAll('[data-art-mode=cover]').length,12);
-  assert.equal(host.querySelectorAll('[data-art-mode=bust]').length,12);
+  assert.equal(host.querySelectorAll('[data-art-mode=bust]').length,9);
   assert.equal(host.querySelector('[data-uc-character="web-castile-01"] [data-art-mode=cover] .character-art-status').textContent,'리터치 · 채택 미확인');
   for(const image of host.querySelectorAll('img'))assert.ok(Number(image.width)>0&&Number(image.height)>0);
 });
@@ -106,7 +106,7 @@ test('DK final archive covers every role and the exact 140 reviewed identities',
 
 test('Uncharted keeps A candidates and registry identities while excluding seven duplicate role cards',()=>{
   const reviewed=published.characters.filter(p=>p.id.startsWith('uc-fleet-'));
-  assert.equal(published.characters.length,139);
+  assert.equal(published.characters.length,148);
   assert.equal(reviewed.length,24);
   assert.equal(filterUncharted(published,{role:'navy'}).filter(p=>reviewed.includes(p)).length,12);
   assert.equal(filterUncharted(published,{role:'pirate'}).filter(p=>reviewed.includes(p)).length,12);

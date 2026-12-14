@@ -5,11 +5,13 @@ const libraryMenu=[
     ['characters','3D 캐릭터'],['animations','애니메이션'],['companions','크리처'],
     ['characters/art','원화'],['characters/genesis-chat/characters','GenesisChat 원화'],['characters/uncharted','Uncharted 원화'],['characters/dk4','DK 원화'],
   ]],
+  ['weapons','Weapons','sword'],
   ['environments','배경','mountain',[
     ['environments','배경·프랍'],['environments/genesis-chat/backgrounds','GenesisChat 표지·배경'],
   ]],
 ];
 const paths={
+ sword:'m18 2 4 0 0 4-11 11 2 2-2 2-3-3-4 4-2-2 4-4-3-3 2-2 2 2L18 2Z',
  castle:'M4 2h4v3h2V2h4v3h2V2h4v7l-2 2 1 10H5l1-10-2-2V2Zm5 12v7h6v-7H9ZM8 8h2v3H8V8Zm6 0h2v3h-2V8Z',
  cube:'m12 2 10 5.5v10L12 23 2 17.5v-10L12 2Zm0 2.5L5 8l7 3.6L19 8l-7-3.5Zm-8 5.3v6.5l7 3.9v-6.5L4 9.8Zm9 3.9v6.5l7-3.9V9.8l-7 3.9Z',
  layers:'m12 2 11 6-11 6L1 8l11-6Zm-9 9 9 5 9-5 2 2-11 6L1 13l2-2Zm0 5 9 5 9-5 2 2-11 6-11-6 2-2Z',
@@ -37,7 +39,7 @@ export function commandImage(entry,{hosted=false,className='',alt='',eager=false
   return url?`<img class="${escapeHTML(className)}" ${hosted&&!entry?.factoryFinal?'data-live-src':'src'}="${escapeHTML(url)}" alt="${escapeHTML(alt)}" ${eager?'fetchpriority="high"':'loading="lazy"'}>`:'<span class="command-no-image">No source preview</span>';
 }
 export function commandNavigation(){
-  return libraryMenu.map(([id,title,icon,items])=>`<details class="catalog-menu" name="catalog-menu">
+  return libraryMenu.map(([id,title,icon,items])=>!items?`<a class="catalog-menu catalog-link" href="#${id}" data-library-view="${id}">${commandIcon(icon)}<span>${title}</span></a>`:`<details class="catalog-menu" name="catalog-menu">
     <summary aria-controls="catalog-menu-${id}">${commandIcon(icon)}<span>${title}</span>${commandIcon('chevron','catalog-chevron')}</summary>
     <ul id="catalog-menu-${id}">${items.map(([view,label])=>`<li><a href="#${view}" data-library-view="${view}">${label}</a></li>`).join('')}</ul>
   </details>`).join('');

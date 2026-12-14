@@ -108,10 +108,11 @@ def reconcile(site, project, art_source, archive, expansion, bust_qa, weapons, l
     source_items = {i['id']:i for i in read(art_source/'catalog.json')['items']}
     archive_items = {i['id']:i for i in read(archive/'catalog.json')['items']}
     robot = source_items['DynamicRobot']
-    current_robot = items['Dynamic_Robot_Original_Soft']
-    if not robot.get('humanFinal') or digest(art_source/robot['original'])!=robot['sha256'] or robot['sha256']!=current_robot['original']['sourceHash']:
-        raise ValueError('Existing DynamicRobot image does not match the accepted source')
-    current_robot.update({key:robot[key] for key in ['status','approvalKind','reason']})
+    current_robot = items.get('Dynamic_Robot_Original_Soft')
+    if current_robot:
+        if not robot.get('humanFinal') or digest(art_source/robot['original'])!=robot['sha256'] or robot['sha256']!=current_robot['original']['sourceHash']:
+            raise ValueError('Existing DynamicRobot image does not match the accepted source')
+        current_robot.update({key:robot[key] for key in ['status','approvalKind','reason']})
     for item in items.values():
         if item['pack'] not in {'Village','BanditCamp','HarborTown','SteampunkTown'}:
             continue

@@ -46,3 +46,5 @@
 @media(max-width:600px){.chat-review-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.chat-review-grid figure{padding:8px}.chat-review-actor>header{gap:12px}}
 
 .character-art-image.character-art-crop{aspect-ratio:5/1}
+
+.weapon-types button,.weapon-pack-filters button{min-height:48px;font-size:1rem}.weapon-types button:hover,.weapon-pack-filters button:hover{background:#383c2d}.weapon-types button:active,.weapon-pack-filters button:active{transform:translateY(1px)}.weapon-types button:focus-visible,.weapon-pack-filters button:focus-visible,.catalog-link:focus-visible{outline:3px solid #ffe7a0;outline-offset:3px}.weapon-production code{overflow-wrap:anywhere}.weapon-production summary{cursor:pointer;padding-block:12px}
