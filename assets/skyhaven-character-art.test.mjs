@@ -16,6 +16,19 @@ test('original decisions are shown without promoting curation to approval or cop
   assert.match(artCard(catalog.items[1]),/후보/);assert.match(linkedArt(catalog,'character:Elara'),/Elara/);assert.equal(linkedArt(catalog,'character:Unknown'),'');
   assert.match(artComparison(catalog.comparisons[0]),/Keep &lt;identity&gt;/);
 });
+test('versioned final links and reviewed bust keep independent states in the art dialog',async()=>{
+  const d=dom(),host=d.window.document.querySelector('main');
+  const paired={...item,identityId:'Elara',bust:{...original,url:'/artwork/media/bust.png',storage:'site',status:'납품 검수 통과 · 사용자 채택 대기'}};
+  const final={id:'factory:stable-final-id',name:'Elara',group:'Village',factoryFinal:true,productionVersion:'V01',quality:'SQ'};
+  const view=createCharacterArtArchive({host,fetchJSON:async()=>({...catalog,items:[paired]}),isActive:()=>true,getEntities:()=>[final],getURL:()=>d.window.location.href});
+  await view.render({selectedId:'Elara'});
+  const dialog=host.querySelector('dialog');
+  assert.match(dialog.textContent,/최종 FBX V01 SQ/);assert.match(dialog.textContent,/납품 검수 통과 · 사용자 채택 대기/);
+  assert.equal(dialog.querySelector('a[href="#characters/factory%3Astable-final-id"]').textContent,'최종 FBX V01 SQ ↗');
+  assert.equal(dialog.querySelector('img[alt="Elara 선정 원화"]').getAttribute('fetchpriority'),'high');
+  assert.equal(dialog.querySelector('img[alt="Elara 버스트"]').getAttribute('loading'),'lazy');
+  view.hide();d.window.close();
+});
 test('gallery can browse offline metadata, filter, open direct artwork and preserve 3D link',async()=>{
   const d=dom(),host=d.window.document.querySelector('main');let calls=0;
   const view=createCharacterArtArchive({host,fetchJSON:async path=>{assert.equal(path,ART_API);calls++;return catalog;},isActive:()=>true,hosted:true,sourceOnline:()=>false,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url)});

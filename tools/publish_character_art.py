@@ -134,7 +134,7 @@ def publish(source, site, settle_seconds=10):
     return dict(items=len(ids), images=len(files), bytes=sum(p.stat().st_size for p, _ in files.values()), revision=revision)
 
 
-def publish_final_pack(source, site, pack):
+def publish_final_pack(source, site, pack, write=True):
     """Update one existing pack from the art team's final-only catalog and selection."""
     source, site = Path(source).resolve(), Path(site).resolve()
     catalog_path, selection_path = source/'catalog.json', source/'production-selection.json'
@@ -144,7 +144,7 @@ def publish_final_pack(source, site, pack):
     result = json.loads(output.read_text(encoding='utf-8'))
     selected = {i['characterId']: i for i in selection['references'] if i['pack']==pack}
     items = [i for i in catalog['items'] if i['pack']==pack]
-    existing = {i['id']: i for i in result['items'] if i['pack']==pack}
+    existing = {i['id']: i for i in result['items'] if i['pack']==pack and i['id'] in selected}
     if not items or set(existing)!=set(selected) or set(existing)!={i['id'] for i in items}:
         raise ValueError('Final pack identities must match existing publication and selection')
     files, replacements = {}, {}
@@ -152,7 +152,8 @@ def publish_final_pack(source, site, pack):
         chosen = selected[item['id']]
         if not item.get('humanFinal') or not chosen.get('humanFinal') or item['original']!=chosen['path'] or item['sha256']!=chosen['sha256']:
             raise ValueError('Final artwork and production selection disagree')
-        record = {key: item[key] for key in FIELDS if key in item}
+        record = dict(existing[item['id']])
+        record.update({key: item[key] for key in FIELDS if key in item})
         record.update(assetId=existing[item['id']].get('assetId'), game=existing[item['id']].get('game','skyhaven'))
         for key in ['original','preview']:
             path = source_image(source,item[key])
@@ -170,9 +171,11 @@ def publish_final_pack(source, site, pack):
         if old!=replacements[old['id']]:
             if old not in history:
                 history.append(old)
-    result['items'] = [replacements[i['id']] if i['pack']==pack else i for i in result['items']]
+    result['items'] = [replacements[i['id']] if i['pack']==pack and i['id'] in replacements else i for i in result['items']]
     result['date'] = max(result.get('date',''),catalog['date'])
     result.setdefault('packSources',{})[pack] = dict(date=catalog['date'],catalogSha256=digest(catalog_path),selectionSha256=digest(selection_path))
+    if not write:
+        return result, files
     for relative,(path,sha) in files.items():
         target = site/relative
         if target.exists() and digest(target)!=sha:

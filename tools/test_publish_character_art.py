@@ -48,6 +48,8 @@ class PublicationTests(unittest.TestCase):
         before=self.output()
         other=dict(before['items'][0],id='Other',pack='OtherPack')
         before['items'].append(other)
+        expansion=dict(before['items'][0],id='NewIdentity')
+        before['items'].append(expansion)
         (self.site/'artwork/catalog.json').write_text(json.dumps(before),encoding='utf-8')
         sha=hashlib.sha256(self.image.read_bytes()).hexdigest()
         final=dict(id='Elara',name='Elara',pack='Village',humanFinal=True,sha256=sha,
@@ -61,6 +63,7 @@ class PublicationTests(unittest.TestCase):
         result=self.output()
         self.assertEqual(result['items'][0]['version'],'unified-PBR-r1')
         self.assertEqual(result['items'][1],other)
+        self.assertEqual(result['items'][2],expansion)
         self.assertEqual(publish_final_pack(self.source,self.site,'Village')['items'],1)
         final['sha256']='changed'
         self.save()

@@ -31,3 +31,21 @@ git diff --check
 ## 최종 원화의 특정 팩만 갱신
 
 원화팀 final-only catalog와 production-selection의 identity·원본 경로·SHA가 일치하는 기존 팩만 게시합니다. 예: `py -3 tools/publish_character_art.py --source "H:/Dropbox/10_Projects_Active/CelestialCycle UI DesignGuide/12_캐릭터 원화·3D 제작" --pack Village`. 다른 팩과 비교 기록은 유지하며 이전 게시 항목은 catalog의 publicationHistory에 보존합니다. 원화 정본과 기존 생산 입력은 수정하지 않습니다.
+
+## 프로젝트 캐릭터·Common 장비 대조 게시
+
+`tools/reconcile_character_packs.py`는 위 final-only publisher를 재사용해 BanditCamp 확정 원화를 갱신하고, 기존 원화에 고정 인물 ID·검수된 버스트·현재 Prefab GUID/모델 SHA를 연결합니다. 원화와 프로젝트 바인딩을 먼저 검증하며, 모델을 복사하거나 공개 권한을 부여하지 않습니다. 공개 모델은 기존 3DFactory 최종·검토 피드만 사용합니다. 파일이 있어도 공개 피드에 없는 인물은 원화·준비 상태로 표시합니다. 원화의 V04와 최종 피드의 V01 등 서로 다른 버전을 합치지 않습니다.
+
+```powershell
+py -3 tools/reconcile_character_packs.py `
+  --project "K:/Unity Projects Personal/RPG_Lab" `
+  --art-source "H:/Dropbox/10_Projects_Active/CelestialCycle UI DesignGuide/12_캐릭터 원화·3D 제작" `
+  --archive "H:/Dropbox/10_Projects_Active/02.FinalResources/Library/Art/CharacterArtArchive" `
+  --expansion "K:/codex/Teams/Character/04-records/village-bandit-expansion-art-20261212" `
+  --bust-qa "K:/codex/Teams/Concept/04-records/village-bandit-bust-20261212/verification.json" `
+  --weapons "K:/codex/Teams/Character/01-work/generic-equipment-generations-20261203" `
+  --links "K:/codex/Teams/Character/04-records/skyhaven-rpg-lab-art-links-20261214" `
+  --receipt "<개인 작업 기록 폴더>/source-verification.json"
+```
+
+Common은 200개 기획 ID(창 70·칼 80·화승총풍 소품 50)입니다. 길이 등을 포함한 납품 GLB 410종은 같은 디자인의 옵션이며 별도 410개 캐릭터로 올리지 않습니다. 20장 원화의 행·열을 카드에서 표시하며 원본 시트를 그대로 보관합니다. 기존 BanditWeapons 12개 및 기존 원화 ID·URL을 보존합니다. 공개 JSON에는 로컬 절대 경로를 넣지 않고 제품명·GUID·SHA만 기록합니다. 자세한 경로 대조는 비공개 receipt에 남습니다.
