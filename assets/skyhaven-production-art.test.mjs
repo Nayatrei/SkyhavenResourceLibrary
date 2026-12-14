@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {artMatchesEntity,artModelLinks,connectProductionArt} from './skyhaven-production-art.mjs';
 import {filterArt,linkedArt} from './skyhaven-character-art.mjs';
@@ -25,6 +25,9 @@ test('art-only identities get one preparation card, with no invented playable va
 });
 test('published roster preserves old URLs and distinguishes 200 Common designs from 410 production options',()=>{
   const catalog=JSON.parse(readFileSync(new URL('../artwork/catalog.json',import.meta.url),'utf8'));
+  for(const [url] of JSON.stringify(catalog).matchAll(/\/artwork\/media\/[a-f0-9]{64}\.(?:png|webp|jpg|jpeg)/g)){
+    assert(existsSync(new URL('..'+url,import.meta.url)),url+' must survive media retirement');
+  }
   const bytes=readFileSync(new URL('../artwork/catalog.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   const deployment=JSON.parse(html.match(/<script type="application\/json" id="skyhaven-deployment">(.*?)<\/script>/s)[1]);
@@ -41,8 +44,19 @@ test('published roster preserves old URLs and distinguishes 200 Common designs f
   assert.equal(filterArt(catalog,{query:'네사'}).length,1);
   assert.equal(filterArt(catalog,{query:'러스크'}).length,1);
   assert.equal(filterArt(catalog,{pack:'BanditCamp'}).length,16);
-  assert.equal(filterArt(catalog,{pack:'Village'}).length,22);
+  assert.equal(filterArt(catalog,{pack:'Village'}).length,20);
   assert.equal(filterArt(catalog,{pack:'HarborTown'}).length,12);
+  assert.equal(filterArt(catalog,{pack:'SteampunkTown'}).length,20);
+  assert.deepEqual(catalog.retiredArtIds,{Bram:'Bram-V04',Hazel:'Hazel-V04'});
+  assert(!catalog.items.some(i=>['Bram','Hazel'].includes(i.id)));
+  assert(!catalog.publicationHistory.some(i=>['Bram','Hazel'].includes(i.id)));
+  const bodies=['Rusk_Ironjaw','Dax_Copperhook','Tilda_Twig','Bess_Ashveil','Kit_Flint','Nev_Stitch'];
+  assert.deepEqual(catalog.items.filter(i=>bodies.includes(i.id)).map(i=>i.role),['두목','파수꾼','보초','약탈자','중갑 도적','후열 지원']);
+  for(const item of catalog.items.filter(i=>bodies.includes(i.id))){assert.equal(item.width,1024);assert.equal(item.height,1024);assert(item.bust);assert.match(item.original.path,/_1K_front\.png$/);}
+  assert.equal(catalog.items.filter(i=>i.id.startsWith('Steampunk_Kumana_')).length,10);
+  assert(catalog.items.filter(i=>i.pack==='SteampunkTown').every(i=>i.assetId&&i.unity?.prefab?.guid));
+  assert.equal(catalog.items.filter(i=>i.pack==='SteampunkTown'&&!i.id.startsWith('Steampunk_Kumana_')&&i.approvalKind==='accepted').length,10);
+  assert.equal(catalog.items.find(i=>i.id==='Dynamic_Robot_Original_Soft').approvalKind,'accepted');
   for(const item of catalog.items.filter(x=>x.unity)){
     assert.doesNotMatch(JSON.stringify(item.unity),/[A-Z]:[\\/]|Assets\//);
     assert.equal(item.unity.prefab.guid.length,32);
@@ -52,5 +66,6 @@ test('published roster preserves old URLs and distinguishes 200 Common designs f
   const connected=connectProductionArt(legacy,catalog);
   assert.equal(connected.entities.filter(x=>x.group==='Common').length,200);
   assert.equal(connected.entities.filter(x=>x.group==='HarborTown').length,12);
+  assert.equal(connected.entities.filter(x=>x.group==='SteampunkTown'&&x.artOnly).length,10);
   for(const entity of legacy.entities)assert(connected.entities.some(x=>x.id===entity.id));
 });
