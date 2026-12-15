@@ -10,7 +10,7 @@ function modesForTrack(catalog,track){
   return Object.fromEntries(Object.entries(modes).filter(([key])=>key==='both'||
     (['cover','bust'].includes(key)&&art.some(person=>person.artwork[key]))));
 }
-const productionLabels={'art-approved-awaiting-modeling':'전신·버스트 승인 · 모델 제작 대기','static-model-delivered':'정적 모델 납품','rig-for-review':'리깅 검토본','UV-and-rig-review':'UV·리깅 검토본'};
+const productionLabels={'modeling-art-delivered':'모델링 원화 납품 · 게임 모델 제작 대기','art-approved-awaiting-modeling':'전신·버스트 승인 · 모델 제작 대기','static-model-delivered':'정적 모델 납품','rig-for-review':'리깅 검토본','UV-and-rig-review':'UV·리깅 검토본'};
 export function unityPreview(person){
   const p=person.production,m=p?.webModel;
   if(p?.publicationKind!=='unity-preview'||!m||m.art!==person.artwork.modeling?.sourceHash||
