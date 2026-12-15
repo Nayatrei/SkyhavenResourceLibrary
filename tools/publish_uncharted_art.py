@@ -115,9 +115,72 @@ def publish(source,site):
     (site/'index.html').write_text(html[:match.start(2)]+json.dumps(spec,ensure_ascii=False)+html[match.end(2):],encoding='utf-8')
     return {**result['counts'],'images':len(files),'revision':revision}
 
+def publish_troops(source,site):
+    """Append the approved ordinary troops; preserve every existing production record."""
+    from collections import Counter
+    site=Path(site)
+    intake=json.loads(Path(source).read_text(encoding='utf-8-sig'))
+    members=intake['members']
+    if len({m['region'] for m in members})!=7 or len({art['sha256'] for m in members for art in m['artwork'].values()})!=38:
+        raise ValueError('Expected seven regions and 38 distinct approved images')
+    if len(members)!=19 or len({m['id'] for m in members})!=19 or Counter(m['role'] for m in members)!=dict(navy=12,pirate=7):
+        raise ValueError('Expected 19 distinct approved troops (12 navy, 7 pirates)')
+    output=site/'artwork/uncharted.json'
+    catalog=json.loads(output.read_text(encoding='utf-8'))
+    people={p['id']:p for p in catalog['characters']}
+    files={}
+    for member in members:
+        if not re.fullmatch('uc-troop-[a-z-]+',member['id']) or member['sourceAcceptance']!='user-approved' or member['unitGrade']!='line-troop' or member['protagonistId'] is not None or member['productionTrack']!='full':
+            raise ValueError('Unapproved troop identity or affiliation')
+        if member['factionId'] not in {f['id'] for f in catalog['factions']}:
+            raise ValueError('Unknown troop faction')
+        artwork={'cover':None,'modeling':None}
+        for mode,key,pixels in [('fullbody','conceptFullBody',(1024,1536)),('bust','bust',(1122,1402))]:
+            item=member['artwork'][key];path=Path(item['path']);sha=digest(path)
+            if sha!=item['sha256'] or path.suffix.lower()!='.png':raise ValueError('Approved image hash changed')
+            with Image.open(path) as image:
+                width,height=image.size;image.verify()
+            if (width,height)!=pixels or tuple(item['pixels'])!=pixels:raise ValueError('Wrong approved image dimensions')
+            relative='artwork/uncharted/media/'+sha+'.png'
+            if (site/relative).exists() and digest(site/relative)!=sha:raise ValueError('Artwork collision')
+            files[relative]=(path,sha)
+            artwork[mode]=dict(url=relative,sourceHash=sha,mediaHash=sha,width=width,height=height,status='user-accepted',storage='site')
+        key=member['id']
+        if key in people:
+            if any(people[key]['artwork'][mode]['sourceHash']!=artwork[mode]['sourceHash'] for mode in ('fullbody','bust')):
+                raise ValueError('Do not replace an existing approved troop image')
+            continue
+        people[key]=dict(id=key,name=member['name'],nameEn='',role=member['role'],roleLabel='무명 일반 전투원 · '+('해군·수군' if member['role']=='navy' else '해적'),
+            unitGrade=member['unitGrade'],unitAffiliation=member['unitAffiliation'],factionId=member['factionId'],protagonistId='',region=member['region'],
+            summary='사용자 승인 전신·버스트. 고유 인물·장교·주인공 선단과 별도인 일반 전투원입니다.',
+            productionTrack='full',sourceAcceptance='user-approved',artwork=artwork,
+            production=dict(version=member['productionVersion'],quality=member['quality'],candidate='',status='art-approved-awaiting-modeling',
+                publicationKind='unpublished',publicModelUrl=None,files=[],note='전신·버스트 승인 완료. Royal Court V2 모델링 원화와 게임 모델·리깅·Unity 적용은 후속 제작 단계입니다.'))
+    if len(people)!=167 or len(catalog['protagonists'])!=7:raise ValueError('Preserve the 148-character baseline and seven fleets')
+    catalog['characters']=list(people.values())
+    counts=catalog['counts'];counts.update(characters=len(people),busts=sum(bool(p['artwork'].get('bust')) for p in people.values()),
+        fullBodies=sum(bool(p['artwork'].get('fullbody')) for p in people.values()),production=sum(bool(p.get('production')) for p in people.values()))
+    html=(site/'index.html').read_text(encoding='utf-8')
+    match=re.search(r'(<script type="application/json" id="skyhaven-deployment">)(.*?)(</script>)',html,re.S)
+    spec=json.loads(match[2])
+    for relative,(path,sha) in files.items():
+        if digest(path)!=sha:raise ValueError('Artwork changed during publication')
+    for relative,(path,sha) in files.items():
+        target=site/relative;target.parent.mkdir(parents=True,exist_ok=True)
+        if not target.exists():shutil.copy2(path,target)
+        if digest(target)!=sha:raise ValueError('Artwork copy verification failed')
+    body=json.dumps(catalog,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
+    revision=hashlib.sha256(body.encode()).hexdigest();spec['unchartedArt']['revision']=revision
+    output.write_text(body,encoding='utf-8',newline='\n')
+    (site/'index.html').write_text(html[:match.start(2)]+json.dumps(spec,ensure_ascii=False)+html[match.end(2):],encoding='utf-8',newline='\n')
+    return dict(characters=len(people),troops=19,images=len(files),revision=revision)
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source',required=True,type=Path)
+    inputs=parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument('--source',type=Path)
+    inputs.add_argument('--troops-intake',type=Path)
     parser.add_argument('--site',type=Path,default=Path(__file__).resolve().parents[1])
     args=parser.parse_args()
-    print(json.dumps(publish(args.source,args.site)))
+    print(json.dumps(publish_troops(args.troops_intake,args.site) if args.troops_intake else publish(args.source,args.site)))

@@ -12,8 +12,8 @@ def publish(source,site):
     path=site/'artwork/uncharted.json'
     catalog=json.loads(path.read_text(encoding='utf-8'))
     people={p['id']:p for p in catalog['characters']}
-    if len(groups)!=7 or len(people)!=148:
-        raise ValueError('Expected seven fleets and the existing 148 characters')
+    if len(groups)!=7 or len(people) not in {148,167}:
+        raise ValueError('Expected seven fleets and the existing character roster')
     rows=[]
     for group in groups:
         members=group['publicCharacterIds']

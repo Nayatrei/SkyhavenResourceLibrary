@@ -119,9 +119,11 @@ def publish(site, sources, receipt, unity_models=None):
     uc['counts'] = dict(characters=len(people),covers=sum(bool(p['artwork'].get('cover')) for p in people.values()),
         busts=sum(bool(p['artwork'].get('bust')) for p in people.values()),modeling=sum(bool(p['artwork'].get('modeling')) for p in people.values()),
         production=sum(bool(p.get('production')) for p in people.values()))
-    if uc['counts']!=dict(characters=148,covers=26,busts=148,modeling=74,production=74):
+    troop_count=sum(p.get('unitGrade')=='line-troop' for p in people.values())
+    if troop_count not in {0,19} or uc['counts']!=dict(characters=148+troop_count,covers=26,busts=148+troop_count,modeling=74,production=74+troop_count):
         raise ValueError('Unexpected Uncharted coverage: '+str(uc['counts']))
 
+    if troop_count:uc['counts']['fullBodies']=troop_count
     attach_previews(people,previews)
     uc['counts']['publicModels'] = len(previews)
 

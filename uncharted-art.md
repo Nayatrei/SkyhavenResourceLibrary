@@ -74,3 +74,7 @@ Uncharted는 기존13명과 그 원화23장을 유지하고 A74 범용 역할 �
 ## 선단 명단 연결
 
 `tools/publish_uncharted_fleets.py --source <Game-Fleets-8.json>`은 확정 ID 대조표에서 올드 이그니스를 제외한 7개 선단과 대표·출항 인원 명단을 게시합니다. 기존 148명의 원화·생산 트랙·3D·기본 역할·세력 필드는 변경하지 않습니다. 아루아와 쿠마나의 실제 출항 동료 3명씩은 선단 관계로 동료 필터에도 포함되며 NPC 기본 분류와 별도로 관리합니다. 홍길동은 홍진 편 관련 NPC이며 출항 명단과 나눠 표시합니다. 신규 인물 등록이나 원화 제작은 포함하지 않습니다. 기본 원화/생산 연결 재게시 뒤 이 단계를 실행합니다.
+
+## 승인된 무명 일반 전투원
+
+`python tools/publish_uncharted_art.py --troops-intake <Troops19-Approved-Intake.json>`은 승인된 해군·수군12/해적7의 고정 ID와 7권역, 전신19·버스트19의 SHA·크기·승인 상태를 검증한 뒤 기존 인물은 그대로 두고 추가합니다. 전신은 `artwork.fullbody`이며 Cover Art나 Royal Court V2 모델링 원화로 표시하지 않습니다. `ucUnit=line-troop` 유형과 기존 군종/세력/선단/생산 트랙 필터를 함께 사용할 수 있습니다. 선단 소속 없는 Full Pipeline 제작 예정이며 게임 모델·리깅·Unity 공개를 승인으로 간주하지 않습니다. 기존 제작 연결과 선단 publisher는 신규19를 유지합니다.
