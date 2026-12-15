@@ -220,3 +220,28 @@ test('changing production scope keeps role, resets page and prevents false 3D pe
   assert.equal(new URL(d.window.location.href).searchParams.get('ucTrack'),null);
   view.hide();d.window.close();
 });
+
+
+test('seven fleets preserve departure crew and related NPC meanings without replacing primary roles',async()=>{
+  assert.equal(published.protagonists.length,7);
+  assert(!published.protagonists.some(f=>f.id==='ordo-ignis'));
+  for(const [leader,expected] of [['uc-arua-rena-arua',['uc-arua-kaira-vent','uc-arua-rian-shade','uc-arua-hwayeon-leaf']],['uc-kumana-seraphis-mile',['uc-kumana-kairen-vask','uc-kumana-riona-redwyn','uc-kumana-elian-crowe']]]){
+    const whole=filterUncharted(published,{leader});
+    assert.equal(whole.length,4);assert(whole.every(p=>p.role==='npc'));
+    assert.deepEqual(filterUncharted(published,{leader,role:'companion'}).map(p=>p.id),expected);
+    const {d,host,view,change}=setup(async()=>published);await view.render();
+    change('leader',leader);change('role','companion');
+    assert.equal(host.querySelectorAll('[data-uc-character]').length,3);
+    assert.match(host.querySelector('.uc-fleet-roster').textContent,/대표·출항 인원 4명/);
+    assert.equal(host.querySelectorAll('#uc-leader option').length,8);
+    assert(!host.querySelector('#uc-leader option[value="ordo-ignis"]'));
+    assert.equal(host.querySelectorAll('.character-art-copy').length,3);
+    change('role','');assert.equal(host.querySelectorAll('[data-uc-character]').length,4);
+    view.hide();d.window.close();
+  }
+  const hong=published.protagonists.find(f=>f.id==='uc-hong-jin');
+  assert.equal(hong.memberIds.length,3);assert.deepEqual(hong.relatedIds,['uc-gildong-00']);
+  assert(!filterUncharted(published,{leader:hong.id,role:'companion'}).some(p=>p.id==='uc-gildong-00'));
+  assert(filterUncharted(published,{leader:'web-eng-elizabeth-hood'}).some(p=>p.id==='web-eng-ren-masamune'));
+  assert(!filterUncharted(published,{leader:'web-jp-sendai-heir'}).some(p=>p.id==='web-eng-ren-masamune'));
+});
