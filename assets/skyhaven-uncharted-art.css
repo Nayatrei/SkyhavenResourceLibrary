@@ -75,3 +75,5 @@
 }
 
 .uc-fleet-roster h2{font-size:20px;margin-bottom:14px}.uc-fleet-roster ul{display:flex;flex-wrap:wrap;gap:12px 24px;padding-left:20px}.uc-fleet-roster h3{margin-top:14px}.uc-fleet-roster li{line-height:1.6}
+
+.uc-art-pair:has(>[data-art-mode=fullbody]){grid-template-columns:repeat(2,minmax(0,1fr))}.uc-art-pair [data-art-mode=fullbody] .character-art-image{aspect-ratio:2/3}.uncharted-art[data-view=fullbody] .uc-art-pair{grid-template-columns:minmax(0,1fr)}

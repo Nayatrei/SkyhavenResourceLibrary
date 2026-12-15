@@ -13,9 +13,9 @@ function setup(hash){
   const host=d.window.document.querySelector('main');
   return {d,host,options:{host,isActive:()=>true,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url)}};
 }
-test('148 identities have distinct busts, with 45 public Unity previews and review-only Castile art',()=>{
-  assert.deepEqual(uc.counts,{characters:148,covers:26,busts:148,modeling:74,production:74,publicModels:45});
-  assert.equal(new Set(uc.characters.map(p=>p.id)).size,148);
+test('167 identities have distinct busts, with 45 public Unity previews and review-only Castile art',()=>{
+  assert.deepEqual(uc.counts,{characters:167,covers:26,busts:167,modeling:74,production:93,publicModels:45,fullBodies:19});
+  assert.equal(new Set(uc.characters.map(p=>p.id)).size,167);
   assert.equal(filterUncharted(uc,{mode:'modeling'}).length,74);
   assert.equal(filterUncharted(uc,{mode:'cover'}).length,26);
   const publicCast=filterUncharted(uc,{mode:'3d'});
@@ -31,7 +31,7 @@ test('148 identities have distinct busts, with 45 public Unity previews and revi
     if(unityPreview(person)){
       assert.equal(person.production.publicationKind,'unity-preview');
       assert.equal(unityPreview(person).extension,'glb');
-    }else if(person.production){assert.equal(person.production.publicModelUrl,null);assert.equal(person.production.publicationKind,'unpublished');assert(person.artwork.modeling);}
+    }else if(person.production){assert.equal(person.production.publicModelUrl,null);assert.equal(person.production.publicationKind,'unpublished');assert(person.artwork.modeling||person.unitGrade==='line-troop');}
   }
   for(const id of ['web-castile-01','web-castile-02','web-castile-03'])assert.equal(uc.characters.find(p=>p.id===id).artwork.bust.status,'review-art');
   assert.doesNotMatch(JSON.stringify(uc),/sourcePath|[A-Z]:[\\/]|AppData/);

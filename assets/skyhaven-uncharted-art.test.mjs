@@ -105,26 +105,27 @@ test('DK final archive covers every role and the exact 140 reviewed identities',
 });
 
 test('Uncharted keeps A candidates and registry identities while excluding seven duplicate role cards',()=>{
+  const original={...published,characters:published.characters.filter(p=>!p.unitGrade)};
   const reviewed=published.characters.filter(p=>p.id.startsWith('uc-fleet-'));
-  assert.equal(published.characters.length,148);
+  assert.equal(published.characters.length,167);
   assert.equal(reviewed.length,24);
-  assert.equal(filterUncharted(published,{role:'navy'}).filter(p=>reviewed.includes(p)).length,12);
-  assert.equal(filterUncharted(published,{role:'pirate'}).filter(p=>reviewed.includes(p)).length,12);
+  assert.equal(filterUncharted(original,{role:'navy'}).filter(p=>reviewed.includes(p)).length,12);
+  assert.equal(filterUncharted(original,{role:'pirate'}).filter(p=>reviewed.includes(p)).length,12);
   assert.ok(reviewed.every(p=>p.name&&p.nameEn&&p.roleLabel&&p.region&&p.artwork.cover===null
     &&p.artwork.bust.status==='candidate'&&p.artwork.bust.sourceHash===p.artwork.bust.mediaHash
     &&unchartedMediaURL(p.artwork.bust)));
-  assert.equal(filterUncharted(published,{faction:'amazon-coastal-navy'}).length,3);
-  assert.equal(filterUncharted(published,{faction:'castile-gold-privateers'}).length,3);
+  assert.equal(filterUncharted(original,{faction:'amazon-coastal-navy'}).length,3);
+  assert.equal(filterUncharted(original,{faction:'castile-gold-privateers'}).length,3);
   const reused=published.characters.filter(p=>p.sourceId?.startsWith('dk4-npcs-'));
   assert.equal(reused.length,74);
   assert.ok(reused.every(p=>p.reuseReview.grade==='A'&&p.reuseReview.legalClearance===false));
   const retired=['001','003','004','024','029','030','031'].map(id=>'uc-dk4-naval-'+id);
   assert.equal(published.characters.filter(p=>p.sourceId?.startsWith('dk4-naval-')).length,24);
   assert.ok(retired.every(id=>!published.characters.some(p=>p.id===id)));
-  assert.equal(filterUncharted(published,{faction:'generic-japan-navy'}).length,2);
-  assert.equal(filterUncharted(published,{faction:'generic-japan-pirates'}).length,0);
+  assert.equal(filterUncharted(original,{faction:'generic-japan-navy'}).length,2);
+  assert.equal(filterUncharted(original,{faction:'generic-japan-pirates'}).length,0);
   assert.equal(published.characters.filter(p=>p.nameStatus==='임시 역할명 · 독립 설정 전').length,74);
-  const cast=filterUncharted(published,{leader:'web-jp-sendai-heir'});
+  const cast=filterUncharted(original,{leader:'web-jp-sendai-heir'});
   assert.deepEqual(cast.map(p=>[p.name,p.role]),[
     ['켄 마사무네','protagonist'],['세실리아 발렌테','companion'],['겐지로','companion'],['카이','companion']
   ]);
@@ -175,11 +176,11 @@ test('Uncharted production scope is distinct from role, artwork format and relea
   const portraits=filterUncharted(published,{track:'art-only'});
   const full=filterUncharted(published,{track:'full'});
   assert.equal(portraits.length,74);
-  assert.equal(full.length,74);
+  assert.equal(full.length,93);
   assert.equal(new Set([...portraits,...full].map(p=>p.id)).size,published.characters.length);
   assert(portraits.every(p=>p.role==='npc'&&p.artwork.bust&&!p.artwork.modeling&&!p.production));
   assert.equal(full.filter(p=>p.role==='npc').length,9);
-  assert.equal(full.filter(p=>!p.production.publicModelUrl).length,29);
+  assert.equal(full.filter(p=>!p.production.publicModelUrl).length,48);
   assert.equal(filterUncharted(published,{track:'full',mode:'3d'}).length,45);
   const planned={...portraits[0],productionTrack:'full'};
   assert.deepEqual(filterUncharted({...published,characters:[planned]},{track:'full',role:'npc'}),[planned]);
@@ -244,4 +245,26 @@ test('seven fleets preserve departure crew and related NPC meanings without repl
   assert(!filterUncharted(published,{leader:hong.id,role:'companion'}).some(p=>p.id==='uc-gildong-00'));
   assert(filterUncharted(published,{leader:'web-eng-elizabeth-hood'}).some(p=>p.id==='web-eng-ren-masamune'));
   assert(!filterUncharted(published,{leader:'web-jp-sendai-heir'}).some(p=>p.id==='web-eng-ren-masamune'));
+});
+
+
+test('approved ordinary troops retain separate full-body/bust art and no invented models or fleet',async()=>{
+  const rows=filterUncharted(published,{unit:'line-troop',track:'full'});
+  assert.equal(rows.length,19);assert.equal(new Set(rows.map(p=>p.id)).size,19);
+  assert.equal(new Set(rows.map(p=>p.region)).size,7);
+  assert.equal(filterUncharted(published,{unit:'line-troop',role:'navy'}).length,12);
+  assert.equal(filterUncharted(published,{unit:'line-troop',role:'pirate'}).length,7);
+  assert.equal(filterUncharted(published,{unit:'line-troop',track:'art-only'}).length,0);
+  assert.equal(filterUncharted(published,{unit:'line-troop',mode:'3d'}).length,0);
+  for(const person of rows){assert.equal(person.protagonistId,'');assert.equal(person.artwork.fullbody.status,'user-accepted');assert.deepEqual([person.artwork.fullbody.width,person.artwork.fullbody.height],[1024,1536]);assert.deepEqual([person.artwork.bust.width,person.artwork.bust.height],[1122,1402]);assert.equal(person.artwork.modeling,null);assert.equal(person.production.publicModelUrl,null);}
+  const {d,host,view,change}=setup(async()=>published);await view.render();
+  change('unit','line-troop');assert.equal(host.querySelectorAll('[data-uc-character]').length,19);
+  change('role','pirate');assert.equal(host.querySelectorAll('[data-uc-character]').length,7);
+  await view.render({selectedId:rows[0].id});
+  assert.equal(host.querySelectorAll('dialog [data-art-mode=fullbody]').length,1);
+  assert.equal(host.querySelectorAll('dialog [data-art-mode=bust]').length,1);
+  assert.equal(host.querySelectorAll('dialog [data-art-mode=modeling]').length,0);
+  assert.match(host.querySelector('dialog').textContent,/모델 제작 대기/);
+  assert.match(d.window.location.search,/ucUnit=line-troop/);
+  view.hide();d.window.close();
 });
