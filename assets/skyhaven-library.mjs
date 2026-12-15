@@ -7,7 +7,7 @@ import {createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
 import {connectProductionArt} from './skyhaven-production-art.mjs?v=20261214-uc45-teams';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
-import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=20261214-troops19';
+import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=20261214-troops19-modeling';
 import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
 import {createOwnedAssetList} from './skyhaven-owned-assets.mjs?v=20261119-navigation-v1';
 import {commandNavigation} from './skyhaven-command.mjs?v=20261214-uc45-teams';

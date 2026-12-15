@@ -256,14 +256,14 @@ test('approved ordinary troops retain separate full-body/bust art and no invente
   assert.equal(filterUncharted(published,{unit:'line-troop',role:'pirate'}).length,7);
   assert.equal(filterUncharted(published,{unit:'line-troop',track:'art-only'}).length,0);
   assert.equal(filterUncharted(published,{unit:'line-troop',mode:'3d'}).length,0);
-  for(const person of rows){assert.equal(person.protagonistId,'');assert.equal(person.artwork.fullbody.status,'user-accepted');assert.deepEqual([person.artwork.fullbody.width,person.artwork.fullbody.height],[1024,1536]);assert.deepEqual([person.artwork.bust.width,person.artwork.bust.height],[1122,1402]);assert.equal(person.artwork.modeling,null);assert.equal(person.production.publicModelUrl,null);}
+  for(const person of rows){assert.equal(person.protagonistId,'');assert.equal(person.artwork.fullbody.status,'user-accepted');assert.deepEqual([person.artwork.fullbody.width,person.artwork.fullbody.height],[1024,1536]);assert.deepEqual([person.artwork.bust.width,person.artwork.bust.height],[1122,1402]);assert.equal(person.artwork.modeling.status,'delivered');assert.notEqual(person.artwork.modeling.sourceHash,person.artwork.fullbody.sourceHash);assert.equal(person.production.modelingReference.parentSourceHash,person.artwork.fullbody.sourceHash);assert.equal(person.production.publicModelUrl,null);}
   const {d,host,view,change}=setup(async()=>published);await view.render();
   change('unit','line-troop');assert.equal(host.querySelectorAll('[data-uc-character]').length,19);
   change('role','pirate');assert.equal(host.querySelectorAll('[data-uc-character]').length,7);
   await view.render({selectedId:rows[0].id});
   assert.equal(host.querySelectorAll('dialog [data-art-mode=fullbody]').length,1);
   assert.equal(host.querySelectorAll('dialog [data-art-mode=bust]').length,1);
-  assert.equal(host.querySelectorAll('dialog [data-art-mode=modeling]').length,0);
+  assert.equal(host.querySelectorAll('dialog [data-art-mode=modeling]').length,1);
   assert.match(host.querySelector('dialog').textContent,/모델 제작 대기/);
   assert.match(d.window.location.search,/ucUnit=line-troop/);
   view.hide();d.window.close();

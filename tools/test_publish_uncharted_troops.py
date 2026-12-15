@@ -30,6 +30,22 @@ class TroopPublication(unittest.TestCase):
             self.assertEqual(public['characters'][:148],current['characters'])
             self.assertEqual(first['images'],38)
             self.assertNotIn(str(root),json.dumps(public))
+            references=[]
+            for n,member in enumerate(members):
+                image=root/f'modeling-{n}.png';Image.new('RGB',(1024,1536),(n,80,0)).save(image)
+                references.append(dict(id=member['id'],identity=dict(collection='UnchartedChronicleRoyalCourtV2',character=member['id'],version='V01',quality='SQ'),
+                    front=dict(path=str(image),pixels=[1024,1536],sha256=hashlib.sha256(image.read_bytes()).hexdigest(),parentSourceSHA256=member['artwork']['conceptFullBody']['sha256'])))
+            modeling=root/'modeling.json';modeling.write_text(json.dumps(dict(members=references)),encoding='utf8')
+            self.assertEqual(publish_troops(source,root,modeling)['images'],57)
+            self.assertEqual(publish_troops(source,root,modeling)['images'],57)
+            updated=json.loads(target.read_text(encoding='utf8'))
+            self.assertEqual(updated['characters'][:148],current['characters'])
+            self.assertTrue(all(p['production']['publicModelUrl'] is None for p in updated['characters'][148:]))
+            unchanged=target.read_bytes(),index.read_bytes()
+            references[0]['front']['parentSourceSHA256']='0'*64
+            modeling.write_text(json.dumps(dict(members=references)),encoding='utf8')
+            with self.assertRaises(ValueError):publish_troops(source,root,modeling)
+            self.assertEqual(unchanged,(target.read_bytes(),index.read_bytes()))
             before=target.read_bytes(),index.read_bytes()
             Path(members[0]['artwork']['bust']['path']).write_bytes(b'changed')
             with self.assertRaises(ValueError):publish_troops(source,root)

@@ -14,9 +14,9 @@ function setup(hash){
   return {d,host,options:{host,isActive:()=>true,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url)}};
 }
 test('167 identities have distinct busts, with 45 public Unity previews and review-only Castile art',()=>{
-  assert.deepEqual(uc.counts,{characters:167,covers:26,busts:167,modeling:74,production:93,publicModels:45,fullBodies:19});
+  assert.deepEqual(uc.counts,{characters:167,covers:26,busts:167,modeling:93,production:93,publicModels:45,fullBodies:19});
   assert.equal(new Set(uc.characters.map(p=>p.id)).size,167);
-  assert.equal(filterUncharted(uc,{mode:'modeling'}).length,74);
+  assert.equal(filterUncharted(uc,{mode:'modeling'}).length,93);
   assert.equal(filterUncharted(uc,{mode:'cover'}).length,26);
   const publicCast=filterUncharted(uc,{mode:'3d'});
   assert.equal(publicCast.length,45);
@@ -40,7 +40,7 @@ test('modeling mode shows only delivered art; detail separates production state 
   const {d,host,options}=setup('?ucView=modeling#characters/uncharted');
   const view=createUnchartedArt({...options,fetchJSON:async()=>uc});
   await view.render();
-  assert.match(host.querySelector('[role=status]').textContent,/74명/);
+  assert.match(host.querySelector('[role=status]').textContent,/93명/);
   assert.equal(host.querySelectorAll('.uc-art-missing').length,0);
   assert.equal(host.querySelectorAll('[data-art-mode=modeling]').length,36);
   await view.render({selectedId:'uc-hong-jin'});
