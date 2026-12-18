@@ -80,3 +80,9 @@ Uncharted는 기존13명과 그 원화23장을 유지하고 A74 범용 역할 �
 `python tools/publish_uncharted_art.py --troops-intake <Troops19-Approved-Intake.json>`은 승인된 해군·수군12/해적7의 고정 ID와 7권역, 전신19·버스트19의 SHA·크기·승인 상태를 검증한 뒤 기존 인물은 그대로 두고 추가합니다. 전신은 `artwork.fullbody`이며 Cover Art나 Royal Court V2 모델링 원화로 표시하지 않습니다. `ucUnit=line-troop` 유형과 기존 군종/세력/선단/생산 트랙 필터를 함께 사용할 수 있습니다. 선단 소속 없는 Full Pipeline 제작 예정이며 게임 모델·리깅·Unity 공개를 승인으로 간주하지 않습니다. 기존 제작 연결과 선단 publisher는 신규19를 유지합니다.
 
 같은 intakeに `--modeling-source <RoyalCourtV2-Modeling-Sources.json>`를 추가하면 19명의 별도 모델링 원화를 부모 승인 전신 SHA·고정 ID·V01/SQ와 대조해 연결합니다. 원화는 제작 납품 상태이며 승인 전신/버스트와 구분합니다. 기존 게임 모델 공개 상태를 승격하거나 이미 진행된 제작 상태를 되돌리지 않습니다.
+
+## Unassigned 동료 리스트
+
+[Uncharted의 인물 유형에서 동료 후보 보기](https://skyhaven.genesisframeworks.com/?scope=uncharted&ucUnit=unassigned-companion#characters/uncharted)
+
+선단 미배정 동료 후보 52명은 전신 원화만 등록합니다. 기존 DK 모델의 몸체와 다른 인물의 헤어를 조합하고 의상과 머리의 배색을 변경한 렌더입니다. 이름은 가칭입니다. 각 항목에는 별도 Uncharted ID와 몸체 출처 sourceId, 헤어 출처 hairSourceId가 있습니다. 세력과 선단을 지정하거나 제작·게임 적용을 승인하지 않습니다.

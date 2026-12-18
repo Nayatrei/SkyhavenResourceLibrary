@@ -178,7 +178,7 @@ def publish_troops(source,site,modeling_source=None):
             row['production']['modelingReference']=dict(profile='Royal Court V2',sourceHash=sha,parentSourceHash=art['parentSourceSHA256'])
             if row['production']['status'] in {'art-approved-awaiting-modeling','modeling-art-delivered'}:
                 row['production'].update(status='modeling-art-delivered',note='전신·버스트 승인 및 별도 Royal Court V2 모델링 원화 납품. 게임 모델·리깅·Unity 적용은 후속 제작 단계입니다.')
-    if len(people)!=167 or len(catalog['protagonists'])!=7:raise ValueError('Preserve the 148-character baseline and seven fleets')
+    if sum(p.get('unitGrade')!='unassigned-companion' for p in people.values())!=167 or len(catalog['protagonists'])!=7:raise ValueError('Preserve the 148-character baseline and seven fleets')
     catalog['characters']=list(people.values())
     counts=catalog['counts'];counts.update(characters=len(people),busts=sum(bool(p['artwork'].get('bust')) for p in people.values()),
         fullBodies=sum(bool(p['artwork'].get('fullbody')) for p in people.values()),modeling=sum(bool(p['artwork'].get('modeling')) for p in people.values()),production=sum(bool(p.get('production')) for p in people.values()))

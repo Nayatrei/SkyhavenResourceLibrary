@@ -27,7 +27,7 @@ class TroopPublication(unittest.TestCase):
             source=root/'intake.json';source.write_text(json.dumps(dict(members=members)),encoding='utf8')
             first=publish_troops(source,root);self.assertEqual(publish_troops(source,root),first)
             public=json.loads(target.read_text(encoding='utf8'))
-            self.assertEqual(public['characters'][:148],current['characters'])
+            self.assertEqual(public['characters'][:len(current['characters'])],current['characters'])
             self.assertEqual(first['images'],38)
             self.assertNotIn(str(root),json.dumps(public))
             references=[]
@@ -39,8 +39,8 @@ class TroopPublication(unittest.TestCase):
             self.assertEqual(publish_troops(source,root,modeling)['images'],57)
             self.assertEqual(publish_troops(source,root,modeling)['images'],57)
             updated=json.loads(target.read_text(encoding='utf8'))
-            self.assertEqual(updated['characters'][:148],current['characters'])
-            self.assertTrue(all(p['production']['publicModelUrl'] is None for p in updated['characters'][148:]))
+            self.assertEqual(updated['characters'][:len(current['characters'])],current['characters'])
+            self.assertTrue(all(p['production']['publicModelUrl'] is None for p in updated['characters'][len(current['characters']):]))
             unchanged=target.read_bytes(),index.read_bytes()
             references[0]['front']['parentSourceSHA256']='0'*64
             modeling.write_text(json.dumps(dict(members=references)),encoding='utf8')
