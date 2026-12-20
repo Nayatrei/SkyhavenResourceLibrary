@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
-import {createUnchartedArt,filterUncharted,unityPreview,unityCards} from './skyhaven-uncharted-art.mjs';
-import {createCharacterArtArchive} from './skyhaven-character-art.mjs';
+import {createUnchartedArt,filterUncharted,publicPreview,unityPreview,unityCards} from './skyhaven-uncharted-art.mjs';
+import {createCharacterArtArchive,filterArt} from './skyhaven-character-art.mjs';
+import {connectProductionArt} from './skyhaven-production-art.mjs';
+import {shareSkyhavenArt,sharedSkyhavenCards,includeSteampunkInUncharted} from './skyhaven-shared-characters.mjs';
+import {filterEntities} from './skyhaven-library-state.mjs';
 const read=name=>JSON.parse(readFileSync(new URL('../artwork/'+name,import.meta.url)));
 const uc=read('uncharted.json'),robots=read('catalog.json');
 function setup(hash){
@@ -13,16 +16,16 @@ function setup(hash){
   const host=d.window.document.querySelector('main');
   return {d,host,options:{host,isActive:()=>true,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url)}};
 }
-test('167 busts and 52 unassigned full-body candidates, with 61 public Unity previews and review-only Castile art',()=>{
-  assert.deepEqual(uc.counts,{characters:219,covers:26,busts:167,modeling:93,production:93,publicModels:61,fullBodies:71});
+test('167 busts and 52 unassigned full-body candidates, with 84 public previews and review-only Castile art',()=>{
+  assert.deepEqual(uc.counts,{characters:219,covers:26,busts:167,modeling:93,production:93,publicModels:84,fullBodies:71});
   assert.equal(new Set(uc.characters.map(p=>p.id)).size,219);
   assert.equal(filterUncharted(uc,{mode:'modeling'}).length,93);
   assert.equal(filterUncharted(uc,{mode:'cover'}).length,26);
   const publicCast=filterUncharted(uc,{mode:'3d'});
-  assert.equal(publicCast.length,61);
-  assert.equal(new Set(publicCast.map(p=>unityPreview(p).sourceHash)).size,61);
-  assert.equal(unityCards(uc).length,61);
-  const [a,b]=publicCast;
+  assert.equal(publicCast.length,84);
+  assert.equal(new Set(publicCast.map(p=>publicPreview(p).sourceHash)).size,84);
+  assert.equal(unityCards(uc).length,84);
+  const [a,b]=publicCast.filter(unityPreview);
   assert.equal(unityPreview({...a,production:b.production}),null);
   assert.equal(unityPreview({...a,production:{...a.production,publicModelUrl:'https://example.org/x.glb'}}),null);
   for(const person of uc.characters){
@@ -35,6 +38,10 @@ test('167 busts and 52 unassigned full-body candidates, with 61 public Unity pre
     if(unityPreview(person)){
       assert.equal(person.production.publicationKind,'unity-preview');
       assert.equal(unityPreview(person).extension,'glb');
+    }else if(publicPreview(person)){
+      assert.equal(person.unitGrade,'line-troop');
+      assert.equal(person.production.publicationKind,'production-preview');
+      assert.equal(publicPreview(person).sourceHash,person.production.files.find(file=>file.kind==='staticGLB').sourceHash);
     }else if(person.production){assert.equal(person.production.publicModelUrl,null);assert.equal(person.production.publicationKind,'unpublished');assert(person.artwork.modeling||person.unitGrade==='line-troop');}
   }
   for(const id of ['web-castile-01','web-castile-02','web-castile-03'])assert.equal(uc.characters.find(p=>p.id===id).artwork.bust.status,'review-art');
@@ -76,4 +83,35 @@ test('Only ten departments appear in the robot collection and open exact team pa
   assert.match(dialog.textContent,/d67672cbe9694a52e10c6834073f822b5bdebdbc2ff66aff02869b4bbbc585b5/);
   assert(!dialog.querySelector('canvas'));
   view.hide();d.window.close();
+});
+
+test('shared troop and Steampunk cards retain one model URL per identity across both scopes',()=>{
+  const troop=uc.characters.find(p=>p.unitGrade==='line-troop');
+  const renamed={...uc,characters:uc.characters.map(p=>p===troop?{...p,name:'Uncharted 이름 테스트'}:p)};
+  const archive=shareSkyhavenArt(robots,renamed);
+  const sky=sharedSkyhavenCards(renamed);
+  const first=sky.find(e=>e.identityId===troop.id);
+  assert.equal(first.name,troop.skyhaven.name);
+  assert.equal(first.variants[0].model.url,publicPreview(troop).url);
+  const steamItems=robots.items.filter(i=>i.pack==='SteampunkTown');
+  const factory=steamItems.map(i=>{
+    const {sourceHash,name,size}=i.unity.models[0];
+    return {id:'factory:'+i.identityId,identityId:i.identityId,group:i.pack,category:'characters',
+      libraryScope:'remake',factoryFinal:true,productionVersion:'V01',quality:'SQ',
+      variants:[{model:{sourceHash,name,size,extension:'fbx',
+        url:`https://3d.genesisframeworks.com/comfy/api/skyhaven/files/${sourceHash}/${name}`}}]};
+  });
+  const legacy={...factory[0],id:steamItems[0].assetId,factoryFinal:false,libraryScope:'skyhaven'};
+  const data=connectProductionArt({entities:[...factory,legacy,...sky]},archive);
+  assert.equal(filterEntities(data.entities,{scope:'skyhaven',group:'SteampunkTown'},'characters').length,24);
+  assert(data.entities.find(e=>e.id===legacy.id).hiddenFromRoster);
+  const result=includeSteampunkInUncharted(renamed,archive,data.entities);
+  assert.equal(filterUncharted(result,{unit:'steampunk-town',mode:'3d'}).length,24);
+  assert.equal(filterArt(archive,{scope:'skyhaven',pack:'SteampunkTown'}).length,24);
+  const alias=result.characters.find(p=>p.production?.identityId===factory[0].identityId);
+  assert.equal(publicPreview(alias).url,factory[0].variants[0].model.url);
+  for(const [group,unit,count] of [['해군 일반 전투원','navy-troop',12],['해적 일반 전투원','pirate-troop',7]]){
+    assert.equal(filterArt(archive,{scope:'skyhaven',pack:group}).length,count);
+    assert.equal(filterUncharted(result,{unit,scope:'uncharted',mode:'3d'}).length,count);
+  }
 });

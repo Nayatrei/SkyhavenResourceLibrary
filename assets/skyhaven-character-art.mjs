@@ -1,5 +1,5 @@
 import {inLibraryScope} from './skyhaven-library-state.mjs?v=20261119-navigation-v1';
-import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=unity-source-links';
+import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=shared-roster';
 import {isWeapon,weaponTypes,weaponType,weaponTypeLabel} from './skyhaven-weapons.mjs';
 
 export const ART_API='/comfy/skyhaven/api/library/art-archive';
@@ -56,7 +56,9 @@ export function createCharacterArtArchive({host,fetchJSON,isActive,hosted=false,
     }
     if(item.modelCapture)dialog.querySelector('.character-art-inspector').insertAdjacentHTML('afterend',`<section><h3>현재 모델 캡처 · 3/4</h3>${media(item.modelCapture,item.name+' 실제 모델 캡처',hosted)}</section>`);
     if(item.slot)dialog.querySelector('.character-art-inspector').insertAdjacentHTML('afterbegin',`<p>${esc(item.identityId)} · ${esc(item.sheetId)} 시트 ${item.slot.row}행 ${item.slot.column===1?'왼쪽':'오른쪽'} · ${esc(item.description)}</p>`);
-    if(item.bust)dialog.querySelector('.character-art-inspector').insertAdjacentHTML('afterend',`<section><h3>버스트</h3>${media(item.bust,item.name+' 버스트',hosted)}<p>${esc(item.bust.status)}</p><a ${href(item.bust,hosted)} download>버스트 원본 ↓</a></section>`);
+    for(const [title,file] of [['모델링 원화',item.modelingArt],['버스트',item.bust]]){
+      if(file)dialog.querySelector('.character-art-inspector').insertAdjacentHTML('afterend',`<section><h3>${title}</h3>${media(file,item.name+' '+title,hosted)}<p>${esc(file.status)}</p><a ${href(file,hosted)} download>${title} 원본 ↓</a></section>`);
+    }
     if(isWeapon(item)&&item.unity){
       dialog.querySelector('.character-art-inspector').insertAdjacentHTML('beforeend',`<details class="weapon-production"><summary>Prefab·제작 연결</summary><p>${esc(item.unity.prefab.name)}</p><p>Prefab GUID <code>${esc(item.unity.prefab.guid)}</code> <button type="button" data-copy="${esc(item.unity.prefab.guid)}">GUID 복사</button></p><p>Prefab SHA <code>${esc(item.unity.prefab.sourceHash)}</code></p>${item.unity.models.map(model=>`<p>${esc(model.name)}<br>GUID <code>${esc(model.guid)}</code><br>SHA <code>${esc(model.sourceHash)}</code></p>`).join('')}${item.productionVariants?.length?`<p>같은 디자인의 납품 옵션 ${item.productionVariants.length}개</p><ul>${item.productionVariants.map(v=>`<li>${esc(v.name)}<br><code>${esc(v.sourceHash)}</code></li>`).join('')}</ul>`:''}<p>공개 모델 등록 및 게임 실행 검증과는 별도입니다.</p></details>`);
     }
