@@ -3803,7 +3803,9 @@ class BinaryParser {
 		while ( ! this.endOfContent( reader ) ) {
 
 			const node = this.parseNode( reader, version );
-			if ( node !== null ) allNodes.add( node.name, node );
+			// The top-level null record separates the node tree from the footer.
+			if ( node === null ) break;
+			allNodes.add( node.name, node );
 
 		}
 

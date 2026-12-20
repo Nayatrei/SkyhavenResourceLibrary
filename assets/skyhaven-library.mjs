@@ -7,8 +7,8 @@ import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
 import {connectProductionArt} from './skyhaven-production-art.mjs?v=shared-roster';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
-import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=shared-roster';
-import {shareSkyhavenArt,sharedSkyhavenCards,includeSteampunkInUncharted} from './skyhaven-shared-characters.mjs?v=shared-roster';
+import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=realistic-bust';
+import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs?v=realistic-bust';
 import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
 import {createOwnedAssetList} from './skyhaven-owned-assets.mjs?v=20261119-navigation-v1';
 import {commandNavigation} from './skyhaven-command.mjs?v=20261214-uc45-teams';
@@ -45,7 +45,7 @@ async function connectFactory(data){
       if(entity.artOnly||entity.sharedPreview)detailCache.set(entity.id,entity);
       if(entity.unity)productionBindings.set(entity.id,entity.unity);
     }
-    if(roster)connected.entities.push(...unityCards(includeSteampunkInUncharted(roster,archive,connected.entities)));
+    if(roster)connected.entities.push(...unityCards(includeSkyhavenInUncharted(roster,archive,connected.entities)));
     return connected;
   }catch{return merged;}
 }
@@ -74,7 +74,7 @@ const chatArt=createGenesisChatArt({host:$('main'),fetchJSON:(path,options)=>cat
 const unchartedArtRoute=()=>activeView==='characters/uncharted';
 const unchartedArt=createUnchartedArt({host:$('main'),fetchJSON:async (path,options)=>{
   const [roster,archive]=await Promise.all([catalogCache.read(path,options),catalogCache.read(ART_API,options).catch(()=>({items:[]}))]);
-  return includeSteampunkInUncharted(roster,archive,data?.entities||[]);
+  return includeSkyhavenInUncharted(roster,archive,data?.entities||[]);
 },isActive:unchartedArtRoute});
 const dk4ArtRoute=()=>activeView==='characters/dk4';
 const dk4Art=createUnchartedArt({host:$('main'),fetchJSON:(path,options)=>catalogCache.read(path,options),isActive:dk4ArtRoute,project:'dk4'});
@@ -176,7 +176,7 @@ async function detail(){
     motionBrowser($('inline-motions'));
     if(!variant.factoryFinal&&!variant.reviewCandidate&&!selected.sharedPreview&&!sourceAvailable()){$('library-viewer').innerHTML=offlineNotice;return;}
     try{
-      const {createViewer}=await import('./skyhaven-viewer.mjs?v=20261202-background');if(signal.aborted)return;
+      const {createViewer}=await import('./skyhaven-viewer.mjs?v=fbx-root-sentinel');if(signal.aborted)return;
       const folder={id:'entity',name:selected.name,files:[variant.model,...variant.textures,...(humanoidMotion(variant)?motions:[])]};
       const handle=await createViewer({host:$('library-viewer'),file:variant.model,folder,folders:[folder],signal,assignMotions:variant.factoryFinal||variant.factoryReview&&variant.rig!=='Static'||humanoidMotion(variant)});
       if(signal.aborted){handle();return;}viewer=handle;
@@ -331,7 +331,7 @@ async function filesPage(path){
   if(file){$('raw-preview').innerHTML=`<h2>${esc(file.name)}</h2>${pathRow('원본 경로',file.path)}<a ${sourceHref(file.url)} download>원본 다운로드 ↓</a><div id="raw-media"></div>`;
     if(!sourceAvailable()){$('raw-media').innerHTML=offlineNotice;return;}
     if(file.kind==='image')$('raw-media').innerHTML=`<img class="scene-preview" ${mediaSrc(file.url)} alt="${esc(file.name)}">`;
-    else if(['fbx','glb','gltf','obj','anim'].includes(file.extension)){life=new AbortController();const signal=life.signal;const {createViewer}=await import('./skyhaven-viewer.mjs?v=20261202-background');const handle=await createViewer({host:$('raw-media'),file,folder:raw.folders[0],folders:raw.folders,signal});if(signal.aborted)handle();else viewer=handle;}
+    else if(['fbx','glb','gltf','obj','anim'].includes(file.extension)){life=new AbortController();const signal=life.signal;const {createViewer}=await import('./skyhaven-viewer.mjs?v=fbx-root-sentinel');const handle=await createViewer({host:$('raw-media'),file,folder:raw.folders[0],folders:raw.folders,signal});if(signal.aborted)handle();else viewer=handle;}
     else if(['json','txt','md','csv'].includes(file.extension)){const text=await fetch(file.url).then(r=>r.text());const pre=document.createElement('pre');pre.textContent=text;$('raw-media').append(pre);}
   }
 }
@@ -343,7 +343,7 @@ async function maintenance(){stop();if(!transport.writable){$('main').innerHTML=
 }
 async function qaMotions(){
   stop();life=new AbortController();const signal=life.signal;
-  const {createViewer}=await import('./skyhaven-viewer.mjs?v=20261202-background');
+  const {createViewer}=await import('./skyhaven-viewer.mjs?v=fbx-root-sentinel');
   const tests=smokeMotions(motions,$('qa-motion-pack')?.value||'Human Basic Motions');
   const results=[];const host=$('maintenance-preview');
   const scope=$('qa-scope')?.value||'';
@@ -378,7 +378,7 @@ async function qaMotions(){
 }
 async function qaPacks(){
   stop();life=new AbortController();const signal=life.signal;
-  const {createViewer}=await import('./skyhaven-viewer.mjs?v=20261202-background');
+  const {createViewer}=await import('./skyhaven-viewer.mjs?v=fbx-root-sentinel');
   const e=await asset('character:Elara'),v=e.variants[0],folder={id:e.id,name:e.name,files:[v.model,...v.textures,...motions]},host=$('maintenance-preview');
   const candidates=motions.filter(m=>m.rig==='Humanoid'&&m.extension==='fbx'&&m.role!=='character'&&m.path.startsWith('Motion Library/')&&(m.path.includes('/Animations/')||m.clips?.length));
   const packs=[...new Set(candidates.map(m=>m.pack))].sort();const checks=[],failures=[];

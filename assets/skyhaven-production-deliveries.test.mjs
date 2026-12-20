@@ -5,7 +5,7 @@ import {JSDOM} from 'jsdom';
 import {createUnchartedArt,filterUncharted,publicPreview,unityPreview,unityCards} from './skyhaven-uncharted-art.mjs';
 import {createCharacterArtArchive,filterArt} from './skyhaven-character-art.mjs';
 import {connectProductionArt} from './skyhaven-production-art.mjs';
-import {shareSkyhavenArt,sharedSkyhavenCards,includeSteampunkInUncharted} from './skyhaven-shared-characters.mjs';
+import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs';
 import {filterEntities} from './skyhaven-library-state.mjs';
 const read=name=>JSON.parse(readFileSync(new URL('../artwork/'+name,import.meta.url)));
 const uc=read('uncharted.json'),robots=read('catalog.json');
@@ -105,7 +105,7 @@ test('shared troop and Steampunk cards retain one model URL per identity across 
   const data=connectProductionArt({entities:[...factory,legacy,...sky]},archive);
   assert.equal(filterEntities(data.entities,{scope:'skyhaven',group:'SteampunkTown'},'characters').length,24);
   assert(data.entities.find(e=>e.id===legacy.id).hiddenFromRoster);
-  const result=includeSteampunkInUncharted(renamed,archive,data.entities);
+  const result=includeSkyhavenInUncharted(renamed,archive,data.entities);
   assert.equal(filterUncharted(result,{unit:'steampunk-town',mode:'3d'}).length,24);
   assert.equal(filterArt(archive,{scope:'skyhaven',pack:'SteampunkTown'}).length,24);
   const alias=result.characters.find(p=>p.production?.identityId===factory[0].identityId);
@@ -114,4 +114,29 @@ test('shared troop and Steampunk cards retain one model URL per identity across 
     assert.equal(filterArt(archive,{scope:'skyhaven',pack:group}).length,count);
     assert.equal(filterUncharted(result,{unit,scope:'uncharted',mode:'3d'}).length,count);
   }
+});
+
+test('the 36 RPG_Lab realistic portraits are Uncharted-only and keep the existing card identity',async()=>{
+  assert.equal(Object.keys(uc.realisticPortraits).length,36);
+  const connected=connectProductionArt({entities:[]},robots);
+  const roster=includeSkyhavenInUncharted(uc,robots,connected.entities);
+  const rows=filterUncharted(roster,{mode:'realisticBust'});
+  assert.equal(rows.length,36);
+  assert.equal(new Set(rows.map(p=>p.artwork.realisticBust.sourceHash)).size,36);
+  assert.equal(filterUncharted(roster,{unit:'steampunk-town'}).length,24);
+  assert.equal(filterUncharted(roster,{unit:'frontier-guild',mode:'realisticBust'}).length,14);
+  assert.equal(filterUncharted(roster,{unit:'harbor-town',mode:'realisticBust'}).length,12);
+  assert(rows.every(p=>p.artwork.modeling&&p.artwork.modeling.sourceHash!==p.artwork.realisticBust.sourceHash));
+  assert.equal(shareSkyhavenArt(robots,uc).items.some(item=>item.realisticBust),false);
+  assert.equal(roster.characters.filter(p=>p.id.startsWith('uc-kumana-')).some(p=>p.artwork.realisticBust),false);
+  const held=rows.find(p=>p.production.identityId==='NamelessOutlander');
+  const {d,host,options}=setup('?ucView=realisticBust&ucUnit=frontier-guild#characters/uncharted');
+  const view=createUnchartedArt({...options,fetchJSON:async()=>roster});
+  await view.render({selectedId:held.id});
+  const portrait=host.querySelector('dialog figure[data-art-mode=realisticBust]');
+  assert.match(portrait.querySelector('figcaption').textContent,/실사 흉상/);
+  assert.equal(portrait.querySelectorAll('a[href]').length,2);
+  assert(portrait.querySelector('a[download]').href.endsWith(held.artwork.realisticBust.url));
+  assert(host.querySelector('dialog figure[data-art-mode=modeling]'));
+  view.hide();d.window.close();
 });

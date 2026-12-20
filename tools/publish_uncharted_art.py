@@ -33,7 +33,10 @@ def publish(source,site):
     previous_tracks={}
     for catalog_path in (site/'artwork/dk4.json',site/'artwork/uncharted.json'):
         if not catalog_path.exists():continue
-        for person in json.loads(catalog_path.read_text('utf8')).get('characters',[]):
+        previous_catalog=json.loads(catalog_path.read_text('utf8'))
+        if project_id=='uncharted' and catalog_path.stem==project_id and 'realisticPortraits' in previous_catalog:
+            result['realisticPortraits']=previous_catalog['realisticPortraits']
+        for person in previous_catalog.get('characters',[]):
             if project_id=='uncharted' and catalog_path.stem==project_id and person.get('productionTrack'):
                 previous_tracks[person['id']]=person['productionTrack']
             for art in [*person.get('artwork',{}).values(),*person.get('gallery',[])]:
@@ -198,13 +201,75 @@ def publish_troops(source,site,modeling_source=None):
     return dict(characters=len(people),troops=19,images=len(files),revision=revision)
 
 
+def publish_rpg_lab_portraits(source, site):
+    from collections import Counter
+    from link_production_art import write_roster
+
+    site=Path(site)
+    catalog=json.loads((site/'artwork/uncharted.json').read_text(encoding='utf-8'))
+    archive=json.loads((site/'artwork/catalog.json').read_text(encoding='utf-8'))
+    art={item['id']:item for item in archive['items']}
+    rows=json.loads(Path(source).read_text(encoding='utf-8-sig'))['rows']
+    packs={'FrontierGuild':'05.FrontierGuild','HarborTown':'06.HarborTown','SteampunkTown':'03.Steampunk_SQ'}
+    if (Counter(row['group'] for row in rows)!=dict(FrontierGuild=14,HarborTown=12,SteampunkTown=10) or
+            len({row['sourceCard'] for row in rows})!=36 or len({row['sha256'] for row in rows})!=36):
+        raise ValueError('Expected 36 distinct portraits for the three verified packs')
+    root=Path('K:/Unity Projects Personal/RPG_Lab/Assets/CelestialCycle/Character System/Content Packs').resolve()
+    portraits=catalog.setdefault('realisticPortraits',{})
+    copies={}
+    for row in rows:
+        key=row['sourceCard']
+        item=art[key]
+        folder=root/packs[row['group']]
+        prefab=row['prefab']
+        if (key!=row['webId'] or item['identityId']!=row['id'] or item['pack']!=row['group'] or
+                item['original']['sourceHash']!=row['art'] or item['unity']['prefab']['sourceHash']!=prefab['sha256'] or
+                item['unity']['prefab']['guid']!=prefab['guid']):
+            raise ValueError('Existing art and prefab identities differ: '+key)
+        path=Path(row['path']).resolve()
+        prefab_path=Path(prefab['path']).resolve()
+        if (path.parent!=folder/'Portrait' or prefab_path.parent!=folder/'Prefabs' or path.suffix.lower()!='.png' or
+                not re.fullmatch('[a-f0-9]{64}',row['sha256']) or digest(path)!=row['sha256'] or
+                path.stat().st_size!=row['size'] or digest(prefab_path)!=prefab['sha256']):
+            raise ValueError('Verified RPG_Lab sources differ: '+key)
+        for target,value in ((path,row),(prefab_path,prefab)):
+            guid=Path(str(target)+'.meta').read_text(encoding='utf-8-sig')
+            if not re.fullmatch('[a-f0-9]{32}',value['guid']) or not re.search(r'^guid: '+value['guid']+r'$',guid,re.M):
+                raise ValueError('Unity GUID differs: '+key)
+        with Image.open(path) as image:
+            if image.format!='PNG' or image.size!=(1122,1402) or image.size!=(row['width'],row['height']):
+                raise ValueError('Portrait format or dimensions differ: '+key)
+            image.verify()
+        sha=row['sha256']
+        relative='artwork/uncharted/media/'+sha+'.png'
+        descriptor=dict(sourceArt=row['art'],art=dict(url=relative,sourceHash=sha,mediaHash=sha,
+            width=row['width'],height=row['height'],status='current-web-art',storage='site'))
+        if key in portraits and portraits[key]!=descriptor:
+            raise ValueError('Existing portrait differs: '+key)
+        portraits[key]=descriptor
+        copies[relative]=(path,sha)
+    for relative,(path,sha) in copies.items():
+        target=site/relative
+        if digest(path)!=sha or target.exists() and digest(target)!=sha:
+            raise ValueError('Portrait source changed or destination already contains different bytes')
+    for relative,(path,sha) in copies.items():
+        target=site/relative
+        if not target.exists():shutil.copy2(path,target)
+        if digest(target)!=sha:raise ValueError('Portrait copy verification failed')
+    return dict(realisticBusts=len(copies),revision=write_roster(site,catalog))
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     inputs=parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument('--source',type=Path)
     inputs.add_argument('--troops-intake',type=Path)
+    inputs.add_argument('--rpg-lab-portraits',type=Path,help='Publish the verified Uncharted-only RPG_Lab portrait intake')
     parser.add_argument('--modeling-source',type=Path,help='Separate Royal Court V2 references for the approved troop intake')
     parser.add_argument('--site',type=Path,default=Path(__file__).resolve().parents[1])
     args=parser.parse_args()
     if args.modeling_source and not args.troops_intake:parser.error('--modeling-source requires --troops-intake')
-    print(json.dumps(publish_troops(args.troops_intake,args.site,args.modeling_source) if args.troops_intake else publish(args.source,args.site)))
+    if args.rpg_lab_portraits:
+        print(json.dumps(publish_rpg_lab_portraits(args.rpg_lab_portraits,args.site)))
+    else:
+        print(json.dumps(publish_troops(args.troops_intake,args.site,args.modeling_source) if args.troops_intake else publish(args.source,args.site)))
