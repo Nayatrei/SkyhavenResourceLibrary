@@ -107,7 +107,7 @@ test('DK final archive covers every role and the exact 140 reviewed identities',
 test('Uncharted keeps A candidates and registry identities while excluding seven duplicate role cards',()=>{
   const original={...published,characters:published.characters.filter(p=>!p.unitGrade)};
   const reviewed=published.characters.filter(p=>p.id.startsWith('uc-fleet-'));
-  assert.equal(published.characters.length,219);
+  assert.equal(published.characters.length,167);
   assert.equal(reviewed.length,24);
   assert.equal(filterUncharted(original,{role:'navy'}).filter(p=>reviewed.includes(p)).length,12);
   assert.equal(filterUncharted(original,{role:'pirate'}).filter(p=>reviewed.includes(p)).length,12);
@@ -175,11 +175,10 @@ test('DK pills, pagination, review details and keyboard focus keep the selected 
 test('Uncharted production scope is distinct from role, artwork format and release status',()=>{
   const portraits=filterUncharted(published,{track:'art-only'});
   const full=filterUncharted(published,{track:'full'});
-  assert.equal(portraits.length,126);
-  assert.equal(portraits.filter(p=>p.role==='npc'&&p.artwork.bust).length,74);
+  assert.equal(portraits.length,74);
   assert.equal(full.length,93);
   assert.equal(new Set([...portraits,...full].map(p=>p.id)).size,published.characters.length);
-  assert(portraits.every(p=>!p.artwork.modeling&&!p.production));
+  assert(portraits.every(p=>p.role==='npc'&&p.artwork.bust&&!p.artwork.modeling&&!p.production));
   assert.equal(full.filter(p=>p.role==='npc').length,9);
   assert.equal(full.filter(p=>!p.production.publicModelUrl).length,9);
   assert.equal(filterUncharted(published,{track:'full',mode:'3d'}).length,84);
@@ -273,34 +272,10 @@ test('ordinary troops retain separate art and expose only the selected static re
   view.hide();d.window.close();
 });
 
-test('Unassigned 동료 리스트 preserves 52 distinct candidates across pages without fleet membership',async()=>{
-  const unit='unassigned-companion';
-  const rows=filterUncharted(published,{unit});
-  assert.equal(rows.length,52);
-  assert.equal(new Set(rows.map(p=>p.artwork.fullbody.sourceHash)).size,52);
-  assert(rows.every(p=>p.role==='companion'&&p.productionTrack==='art-only'&&!p.production&&
-    !p.protagonistId&&p.factionId==='unassigned'&&p.artwork.fullbody.status==='candidate'&&
-    unchartedMediaURL(p.artwork.fullbody)&&!published.protagonists.some(f=>f.memberIds.includes(p.id))));
-  const originals=new Map(dkPublished.characters.map(p=>[p.id,p.artwork.cover?.sourceHash]));
-  assert(rows.every(p=>originals.get(p.sourceId)));
-  assert(rows.every(p=>originals.get(p.hairSourceId)&&p.hairSourceId!==p.sourceId&&originals.get(p.sourceId)!==p.artwork.fullbody.sourceHash));
-  assert.equal(new Set(rows.map(p=>p.sourceId+'/'+p.hairSourceId)).size,52);
-  assert.equal(filterUncharted(published,{mode:'bust',unit}).length,0);
-  const {host,view,d,change}=setup(async()=>published);
+test('the 52 unassigned companion candidates removed on 2026-12-20 stay out of the roster and the type filter',async()=>{
+  assert(!published.characters.some(p=>/^uc-unassigned-\d{3}$/.test(p.id)||p.unitGrade==='unassigned-companion'));
+  const {host,view,d}=setup(async()=>published);
   await view.render();
-  change('role','navy');
-  change('unit',unit);
-  assert.match(host.querySelector('#uc-unit').selectedOptions[0].textContent,/Unassigned 동료 리스트 · 52/);
-  assert.equal(host.querySelectorAll('[data-art-mode=fullbody]').length,36);
-  host.querySelector('[data-uc-page="2"]').click();
-  await view.render({refresh:true});
-  assert.equal(host.querySelectorAll('[data-art-mode=fullbody]').length,16);
-  const id=host.querySelector('[data-uc-character]').dataset.ucCharacter;
-  await view.render({selectedId:id});
-  assert.equal(host.querySelectorAll('dialog img').length,1);
-  host.querySelector('dialog').close();
-  assert.equal(new URL(d.window.location.href).searchParams.get('ucUnit'),unit);
-  await view.search('하루노부');
-  assert.equal(host.querySelectorAll('[data-uc-character]').length,1);
+  assert(![...host.querySelectorAll('#uc-unit option')].some(option=>option.value==='unassigned-companion'));
   view.hide();d.window.close();
 });

@@ -85,13 +85,7 @@ Unity 프리뷰를 추가할 때는 RPG_Lab 설치 프리팹이 가리키는 FBX
 
 같은 intakeに `--modeling-source <RoyalCourtV2-Modeling-Sources.json>`를 추가하면 19명의 별도 모델링 원화를 부모 승인 전신 SHA·고정 ID·V01/SQ와 대조해 연결합니다. 원화는 제작 납품 상태이며 승인 전신/버스트와 구분합니다. 기존 게임 모델 공개 상태를 승격하거나 이미 진행된 제작 상태를 되돌리지 않습니다.
 
-## Unassigned 동료 리스트
-
-[Uncharted의 인물 유형에서 동료 후보 보기](https://skyhaven.genesisframeworks.com/?scope=uncharted&ucUnit=unassigned-companion#characters/uncharted)
-
-선단 미배정 동료 후보 52명은 전신 원화만 등록합니다. 기존 DK 모델의 몸체와 다른 인물의 헤어를 조합하고 의상과 머리의 배색을 변경한 렌더입니다. 이름은 가칭입니다. 각 항목에는 별도 Uncharted ID와 몸체 출처 sourceId, 헤어 출처 hairSourceId가 있습니다. 세력과 선단을 지정하거나 제작·게임 적용을 승인하지 않습니다.
-
-### RPG_Lab 실사 흉상
+## RPG_Lab 실사 흉상
 
 `python tools/publish_uncharted_art.py --rpg-lab-portraits <RPG-Lab-Portrait-Inputs.json>`는 스팀펑크 10명·Frontier Guild 14명·Harbor Town 12명의 설치 팩 Portrait를 기존 원화 ID에 연결합니다. 원본 PNG·SHA·Unity GUID를 대조하고 Uncharted의 **실사 흉상** 보기와 상세 확대·원본 링크에 표시합니다. 기존 전신·버스트와 각 캐릭터의 모델 링크는 보존합니다. 길드 의상 검수 5명은 원화와 실사 흉상을 열 수 있습니다.
 

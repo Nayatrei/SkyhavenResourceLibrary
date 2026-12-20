@@ -16,9 +16,9 @@ function setup(hash){
   const host=d.window.document.querySelector('main');
   return {d,host,options:{host,isActive:()=>true,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url)}};
 }
-test('167 busts and 52 unassigned full-body candidates, with 84 public previews and review-only Castile art',()=>{
-  assert.deepEqual(uc.counts,{characters:219,covers:26,busts:167,modeling:93,production:93,publicModels:84,fullBodies:71});
-  assert.equal(new Set(uc.characters.map(p=>p.id)).size,219);
+test('167 identities have distinct busts, with 84 public previews and review-only Castile art',()=>{
+  assert.deepEqual(uc.counts,{characters:167,covers:26,busts:167,modeling:93,production:93,publicModels:84,fullBodies:19});
+  assert.equal(new Set(uc.characters.map(p=>p.id)).size,167);
   assert.equal(filterUncharted(uc,{mode:'modeling'}).length,93);
   assert.equal(filterUncharted(uc,{mode:'cover'}).length,26);
   const publicCast=filterUncharted(uc,{mode:'3d'});
@@ -29,10 +29,6 @@ test('167 busts and 52 unassigned full-body candidates, with 84 public previews 
   assert.equal(unityPreview({...a,production:b.production}),null);
   assert.equal(unityPreview({...a,production:{...a.production,publicModelUrl:'https://example.org/x.glb'}}),null);
   for(const person of uc.characters){
-    if(person.unitGrade==='unassigned-companion'){
-      assert(person.artwork.fullbody&&!person.artwork.bust&&!person.production);
-      continue;
-    }
     assert(person.artwork.bust);
     assert.notEqual(person.artwork.bust.sourceHash,person.artwork.cover?.sourceHash);
     if(unityPreview(person)){
@@ -121,7 +117,7 @@ test('the 46 realistic portraits are Uncharted-only and keep the existing card i
   const connected=connectProductionArt({entities:[]},robots);
   const roster=includeSkyhavenInUncharted(uc,robots,connected.entities);
   const rows=filterUncharted(roster,{mode:'realisticBust'});
-  assert.equal(roster.characters.length,265);
+  assert.equal(roster.characters.length,213);
   assert.equal(rows.length,46);
   assert.equal(new Set(rows.map(p=>p.artwork.realisticBust.sourceHash)).size,46);
   assert.equal(filterUncharted(roster,{unit:'steampunk-town',mode:'realisticBust'}).length,20);
