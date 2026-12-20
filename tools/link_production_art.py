@@ -23,8 +23,10 @@ def sha(path):
 
 def attach_previews(people, previews):
     # An explicit release list is the only source of Unity previews. A delivery is not a release.
-    if len(previews)!=45 or len({v['id'] for v in previews})!=45 or len({v['sha256'] for v in previews})!=45:
-        raise ValueError('Expected 45 distinct approved Unity previews')
+    ids = {v['id'] for v in previews}
+    already_published = {key for key, person in people.items() if person.get('production', {}).get('publicationKind') == 'unity-preview'}
+    if not previews or len(ids) != len(previews) or len({v['sha256'] for v in previews}) != len(previews) or not already_published <= ids:
+        raise ValueError('Release list must preserve existing previews and use distinct IDs and hashes')
     for preview in previews:
         key = preview['id']
         person = people[key]
@@ -35,9 +37,48 @@ def attach_previews(people, previews):
                 or preview['art']!=person['artwork']['modeling']['sourceHash']
                 or type(preview['bytes']) is not int or preview['bytes']<=0):
             raise ValueError('Unity preview identity or content mismatch: '+key)
+        model = {k:preview[k] for k in ('sha256','bytes','sourceHash','art')}
+        if key in already_published:
+            if person['production']['webModel'] != model or person['production']['publicModelUrl'] != expected:
+                raise ValueError('Published preview differs: '+key)
+            continue
         person['production'].update(publicationKind='unity-preview',publicModelUrl=expected,
-            webModel={k:preview[k] for k in ('sha256','bytes','sourceHash','art')},
+            webModel=model,
             note='RPG_Lab 프리팹에 연결된 모델을 웹용 GLB로 변환했습니다. 게임 내 동작과 최종 품질 검수는 별도입니다.')
+
+
+def append_unity_previews(site, release, receipt):
+    site = Path(site)
+    output = site/'artwork/uncharted.json'
+    catalog = read(output)
+    people = {person['id']:person for person in catalog['characters']}
+    prior = {key:dict(id=key,url=p['production']['publicModelUrl'],**p['production']['webModel'])
+             for key,p in people.items() if p.get('production',{}).get('publicationKind')=='unity-preview'}
+    batch = read(release)
+    if not batch or len({item['id'] for item in batch}) != len(batch):
+        raise ValueError('Expected distinct verified releases')
+    additions = []
+    for item in batch:
+        key = item['id']
+        if key in prior:
+            if any(item.get(field) != value for field,value in prior[key].items()):
+                raise ValueError('Refusing to replace a published preview: '+key)
+        else:
+            additions.append(item)
+    attach_previews(people, [*prior.values(), *additions])
+    catalog['counts']['publicModels'] = len(prior) + len(additions)
+    body = json.dumps(catalog,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
+    revision = hashlib.sha256(body.encode()).hexdigest()
+    index = site/'index.html'
+    html = index.read_text(encoding='utf-8')
+    match = re.search(r'(<script type="application/json" id="skyhaven-deployment">)(.*?)(</script>)',html,re.S)
+    spec = json.loads(match[2])
+    spec['unchartedArt']['revision'] = revision
+    output.write_text(body,encoding='utf-8',newline='\n')
+    index.write_text(html[:match.start(2)]+json.dumps(spec,ensure_ascii=False)+html[match.end(2):],encoding='utf-8',newline='\n')
+    result = dict(added=[item['id'] for item in additions],publicModels=catalog['counts']['publicModels'],revision=revision)
+    Path(receipt).write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
+    return result
 
 
 def publish(site, sources, receipt, unity_models=None):
@@ -200,7 +241,13 @@ def publish(site, sources, receipt, unity_models=None):
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--site',type=Path,default=Path(__file__).resolve().parents[1])
-    parser.add_argument('--sources',type=Path,required=True)
-    parser.add_argument('--unity-models',type=Path,help='Verified release records for the 45 RPG_Lab characters')
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--sources',type=Path)
+    source.add_argument('--append-unity-previews',type=Path,help='Append verified RPG_Lab web releases to the existing catalog')
+    parser.add_argument('--unity-models',type=Path,help='Complete verified RPG_Lab web release list')
     parser.add_argument('--receipt',type=Path,required=True)
-    print(json.dumps(publish(**vars(parser.parse_args())),ensure_ascii=False))
+    args = parser.parse_args()
+    if args.append_unity_previews:
+        print(json.dumps(append_unity_previews(args.site,args.append_unity_previews,args.receipt),ensure_ascii=False))
+    else:
+        print(json.dumps(publish(args.site,args.sources,args.receipt,args.unity_models),ensure_ascii=False))

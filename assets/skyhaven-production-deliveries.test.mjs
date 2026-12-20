@@ -13,15 +13,15 @@ function setup(hash){
   const host=d.window.document.querySelector('main');
   return {d,host,options:{host,isActive:()=>true,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url)}};
 }
-test('167 busts and 52 unassigned full-body candidates, with 45 public Unity previews and review-only Castile art',()=>{
-  assert.deepEqual(uc.counts,{characters:219,covers:26,busts:167,modeling:93,production:93,publicModels:45,fullBodies:71});
+test('167 busts and 52 unassigned full-body candidates, with 61 public Unity previews and review-only Castile art',()=>{
+  assert.deepEqual(uc.counts,{characters:219,covers:26,busts:167,modeling:93,production:93,publicModels:61,fullBodies:71});
   assert.equal(new Set(uc.characters.map(p=>p.id)).size,219);
   assert.equal(filterUncharted(uc,{mode:'modeling'}).length,93);
   assert.equal(filterUncharted(uc,{mode:'cover'}).length,26);
   const publicCast=filterUncharted(uc,{mode:'3d'});
-  assert.equal(publicCast.length,45);
-  assert.equal(new Set(publicCast.map(p=>unityPreview(p).sourceHash)).size,45);
-  assert.equal(unityCards(uc).length,45);
+  assert.equal(publicCast.length,61);
+  assert.equal(new Set(publicCast.map(p=>unityPreview(p).sourceHash)).size,61);
+  assert.equal(unityCards(uc).length,61);
   const [a,b]=publicCast;
   assert.equal(unityPreview({...a,production:b.production}),null);
   assert.equal(unityPreview({...a,production:{...a.production,publicModelUrl:'https://example.org/x.glb'}}),null);

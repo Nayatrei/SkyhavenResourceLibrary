@@ -3,11 +3,11 @@ import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-fa
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
 import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=20261214-uc45-teams';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
-import {createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=20261214-uc45-teams';
+import {createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=unity-source-links';
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
-import {connectProductionArt} from './skyhaven-production-art.mjs?v=20261214-uc45-teams';
+import {connectProductionArt} from './skyhaven-production-art.mjs?v=unity-source-links';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
-import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=20261217-companions';
+import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=uncharted-unity-previews';
 import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
 import {createOwnedAssetList} from './skyhaven-owned-assets.mjs?v=20261119-navigation-v1';
 import {commandNavigation} from './skyhaven-command.mjs?v=20261214-uc45-teams';
@@ -200,7 +200,14 @@ async function detail(){
     for(const file of files){try{const result=await json(file.url,{signal});if(version!==revision)return;const block=document.createElement('section');block.className='dialogue-lines';const labels={greeting:'인사',idle:'일상',offer_help:'도움',warning:'주의',thanks:'감사',farewell:'작별'};block.innerHTML=`<p class="source-note">${result.reviewStatus==='draft'?'대사 초안 · ':''}${esc(result.voice||'')}${result.audioGenerated===false?' · 음성 미생성':''}</p>`+(Array.isArray(result.lines)?result.lines.map(line=>`<article><small>${esc(labels[line.event]||line.event)}</small><p>${esc(line.ko||line.en||line.text||'')}</p><button data-copy="${esc(line.ko||line.en||line.text||'')}">대사 복사</button></article>`).join(''):'<p>대사 형식을 확인하려면 원본 파일을 열어주세요.</p>');$('dialogue-text').append(block);}catch{}}
   }else if(selected.factoryFinal||selected.factoryReview){content.innerHTML=`<p>${esc(selected.factoryReview?reviewLabel(selected):finalLabel(selected))}</p>${selected.variants.map(v=>`<section>${pathRow('모델 SHA',v.model.sourceHash)}<a ${sourceHref(v.model.url,selected.factoryReview)}>${esc(v.model.name)} 다운로드</a><p>${esc(v.compatibility?.note||'현재 파일의 검증 범위 미확인')}</p></section>`).join('')}`;
   }else content.innerHTML=`<p class="source-note">${selected.artOnly?'공개 모델 연결 대기. 로컬 Prefab 확인은 최종 모델 공개나 실행 검증을 뜻하지 않습니다.':'GameSet 연결과 기존 경로를 보존합니다. 구형·V4·제작 기록도 이 캐릭터에 함께 연결됩니다.'}</p>${fileRows(selected.related,{review:selected.reviewCandidate})}`;
-  if(tab==='sources'&&selected.unity)content.insertAdjacentHTML('beforeend',`<section><h3>프로젝트 제작 자료</h3>${pathRow('Prefab',selected.unity.prefab.name)}${pathRow('Prefab GUID',selected.unity.prefab.guid)}${pathRow('Prefab SHA',selected.unity.prefab.sourceHash)}${selected.unity.models.map(model=>`<h4>${esc(model.name)}</h4>${pathRow('모델 GUID',model.guid)}${pathRow('프로젝트 모델 SHA',model.sourceHash)}`).join('')}<p>공개 모델과 프로젝트 모델의 버전·검증 범위는 별개입니다.</p></section>`);
+  if(tab==='sources'&&selected.unity){
+    const publicModels=selected.variants.map(v=>v.model.sourceHash).filter(Boolean);
+    const installedModels=new Set(selected.unity.models.map(model=>model.sourceHash));
+    const modelLinkNote=publicModels.length&&!publicModels.some(hash=>installedModels.has(hash))
+      ?'현재 공개된 FBX와 RPG_Lab 설치 FBX의 SHA가 다릅니다.'
+      :'RPG_Lab에서 사용하는 프리팹과 모델입니다.';
+    content.insertAdjacentHTML('beforeend',`<section><h3>RPG_Lab 설치 참조</h3>${pathRow('Prefab',selected.unity.prefab.name)}${pathRow('Prefab GUID',selected.unity.prefab.guid)}${pathRow('Prefab SHA',selected.unity.prefab.sourceHash)}${selected.unity.models.map(model=>`<h4>${esc(model.name)}</h4>${pathRow('모델 GUID',model.guid)}${pathRow('프로젝트 모델 SHA',model.sourceHash)}`).join('')}<p>${modelLinkNote}</p></section>`);
+  }
 }
 function reference(entity,v){return `${entity.name}\nAsset ID: ${entity.id}\nModel: ${v.model.projectRelativePath||v.model.path}\nGUID: ${v.model.guid||'—'}\nPreview: ${transport.pageURL()}${entity.variants.length>1?'?variant='+encodeURIComponent(v.id):''}#${entity.category}/${encodeURIComponent(entity.id)}\n${hosted?'Source (ONLINE only)':deployment?'Local file (connected browser only)':'Download'}: ${new URL(v.model.url,location.href)}\nCatalog: ${entity.factoryFinal?factoryCatalog:entity.factoryReview?factoryReviewCatalog:transport.endpoint(API+'/assets/'+encodeURIComponent(entity.id))}`;}
 function motionBrowser(host){

@@ -1,5 +1,5 @@
 import {inLibraryScope} from './skyhaven-library-state.mjs?v=20261119-navigation-v1';
-import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=20261214-uc45-teams';
+import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=unity-source-links';
 import {isWeapon,weaponTypes,weaponType,weaponTypeLabel} from './skyhaven-weapons.mjs';
 
 export const ART_API='/comfy/skyhaven/api/library/art-archive';

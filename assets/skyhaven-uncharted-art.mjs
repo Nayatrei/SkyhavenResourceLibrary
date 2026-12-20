@@ -33,7 +33,7 @@ export function productionHTML(person,{expanded=false}={}){
   const p=person.production;if(!p)return '';
   const file=unityPreview(person);
   const action=file?'3D 모델 · 원화 보기':'제작 정보·원화 확대';
-  const records=expanded?`<p>${esc(p.note)}</p><details><summary>제작 파일·SHA 확인</summary>${file?`<p>웹 GLB <code>${file.sourceHash}</code></p><p>Unity FBX <code>${esc(p.webModel.sourceHash)}</code></p>`:''}${p.files.map(f=>`<p>${esc(f.kind)} · ${esc(f.name)}<br><code>${esc(f.sourceHash)}</code></p>`).join('')}</details>`:
+  const records=expanded?`<p>${esc(p.note)}</p><details><summary>제작 파일·SHA 확인</summary>${file?`<p>웹 GLB <code>${file.sourceHash}</code></p><p>Unity FBX <code>${esc(p.webModel.sourceHash)}</code></p>`:''}${p.files.map(f=>`<p>${esc(f.kind)} · ${esc(f.name)}${Number.isSafeInteger(f.bytes)?' · '+f.bytes.toLocaleString('ko-KR')+' bytes':''}<br><code>${esc(f.sourceHash)}</code></p>`).join('')}</details>`:
     `<button type="button" data-uc-open="${esc(person.id)}">${action}</button>`;
   return `<section class="uc-production"><h3>${file?'Unity · 3D 공개':'공개 3D 연결 대기'}</h3><p>${esc(p.version)} / ${esc(p.quality)} · ${p.candidate?esc(p.candidate)+' · ':''}${file?'이전 제작 기록 · ':''}${esc(productionLabels[p.status]||p.status)}</p>${records}</section>`;
 }

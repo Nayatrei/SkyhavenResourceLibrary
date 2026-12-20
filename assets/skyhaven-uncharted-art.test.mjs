@@ -181,8 +181,8 @@ test('Uncharted production scope is distinct from role, artwork format and relea
   assert.equal(new Set([...portraits,...full].map(p=>p.id)).size,published.characters.length);
   assert(portraits.every(p=>!p.artwork.modeling&&!p.production));
   assert.equal(full.filter(p=>p.role==='npc').length,9);
-  assert.equal(full.filter(p=>!p.production.publicModelUrl).length,48);
-  assert.equal(filterUncharted(published,{track:'full',mode:'3d'}).length,45);
+  assert.equal(full.filter(p=>!p.production.publicModelUrl).length,32);
+  assert.equal(filterUncharted(published,{track:'full',mode:'3d'}).length,61);
   const planned={...portraits[0],productionTrack:'full'};
   assert.deepEqual(filterUncharted({...published,characters:[planned]},{track:'full',role:'npc'}),[planned]);
   const url='https://site.example/?ucTrack=art-only&ucView=3d';
@@ -257,15 +257,16 @@ test('approved ordinary troops retain separate full-body/bust art and no invente
   assert.equal(filterUncharted(published,{unit:'line-troop',role:'pirate'}).length,7);
   assert.equal(filterUncharted(published,{unit:'line-troop',track:'art-only'}).length,0);
   assert.equal(filterUncharted(published,{unit:'line-troop',mode:'3d'}).length,0);
-  for(const person of rows){assert.equal(person.protagonistId,'');assert.equal(person.artwork.fullbody.status,'user-accepted');assert.deepEqual([person.artwork.fullbody.width,person.artwork.fullbody.height],[1024,1536]);assert.deepEqual([person.artwork.bust.width,person.artwork.bust.height],[1122,1402]);assert.equal(person.artwork.modeling.status,'delivered');assert.notEqual(person.artwork.modeling.sourceHash,person.artwork.fullbody.sourceHash);assert.equal(person.production.modelingReference.parentSourceHash,person.artwork.fullbody.sourceHash);assert.equal(person.production.publicModelUrl,null);}
+  for(const person of rows){assert.equal(person.protagonistId,'');assert.equal(person.artwork.fullbody.status,'user-accepted');assert.deepEqual([person.artwork.fullbody.width,person.artwork.fullbody.height],[1024,1536]);assert.deepEqual([person.artwork.bust.width,person.artwork.bust.height],[1122,1402]);assert.equal(person.artwork.modeling.status,'delivered');assert.notEqual(person.artwork.modeling.sourceHash,person.artwork.fullbody.sourceHash);assert.equal(person.production.modelingReference.parentSourceHash,person.artwork.fullbody.sourceHash);assert.equal(person.production.publicModelUrl,null);assert.match(person.production.candidate,/^C0[12]$/);assert.equal(person.production.status,'UV-and-rig-review');assert.deepEqual(person.production.files.map(f=>f.kind),['staticGLB','rigFBX']);assert(person.production.files.every(f=>f.bytes>0&&/^[0-9a-f]{64}$/.test(f.sourceHash)&&!f.url));}
   const {d,host,view,change}=setup(async()=>published);await view.render();
   change('unit','line-troop');assert.equal(host.querySelectorAll('[data-uc-character]').length,19);
   change('role','pirate');assert.equal(host.querySelectorAll('[data-uc-character]').length,7);
   await view.render({selectedId:rows[0].id});
   assert.equal(host.querySelectorAll('dialog [data-art-mode=fullbody]').length,1);
+  assert.match(host.querySelector('dialog').textContent,/손 최종 검수 중/);
   assert.equal(host.querySelectorAll('dialog [data-art-mode=bust]').length,1);
   assert.equal(host.querySelectorAll('dialog [data-art-mode=modeling]').length,1);
-  assert.match(host.querySelector('dialog').textContent,/모델 제작 대기/);
+  assert.match(host.querySelector('dialog').textContent,/UV·리깅 검토본/);
   assert.match(d.window.location.search,/ucUnit=line-troop/);
   view.hide();d.window.close();
 });
