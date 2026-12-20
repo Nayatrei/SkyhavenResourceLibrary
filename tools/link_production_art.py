@@ -115,7 +115,7 @@ def publish_shared_previews(site, release, receipt):
                     not any(file['kind']=='staticGLB' and file['sourceHash']==digest and file['bytes']==row['bytes'] for file in production['files'])):
                 raise ValueError('Shared preview must match the selected static delivery: '+key)
             group = {'navy':'해군 일반 전투원','pirate':'해적 일반 전투원'}[person['role']]
-            note = '선택 정적 모델을 공개했습니다. 손 최종 검수와 게임 반영은 진행 중입니다.'
+            note = '선택 정적 모델을 공개했습니다. 손 최종 검수 중이며 게임 반영은 대기 중입니다.'
         else:
             change = 228 if key=='uc-kumana-riona-redwyn' else 227
             if row['sourceProject']!='CharacterViewer' or row['changeset']!=change or row['candidate']!='C02':
