@@ -1,4 +1,4 @@
-const packs=new Set(['Village','BanditCamp','HarborTown','Common','SteampunkTown','DynamicRobot']);
+const packs=new Set(['Village','BanditCamp','HarborTown','FrontierGuild','Common','SteampunkTown','DynamicRobot']);
 const key=value=>String(value||'').replace(/[^a-z0-9]/gi,'').toLowerCase();
 export function artMatchesEntity(item,entity){
   if(typeof entity==='string')return item.assetId===entity;
@@ -22,7 +22,7 @@ export function connectProductionArt(catalog,archive){
     for(const entity of matches){
       // Add current project evidence without replacing the published model or its validation.
       entity.unity=item.unity||entity.unity;
-      if(['Village','BanditCamp','HarborTown'].includes(item.pack)&&item.game==='skyhaven'&&(entity.factoryFinal||entity.factoryReview))entity.libraryScope='skyhaven';
+      if(['Village','BanditCamp','HarborTown','FrontierGuild'].includes(item.pack)&&item.game==='skyhaven'&&(entity.factoryFinal||entity.factoryReview))entity.libraryScope='skyhaven';
     }
     if(seen.has(identity))continue;
     seen.add(identity);
