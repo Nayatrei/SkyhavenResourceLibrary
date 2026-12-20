@@ -144,7 +144,8 @@ export function createUnchartedArt({host,fetchJSON,isActive,project='uncharted',
   }
   const badge=person=>person.reuseReview?`<span class="uc-review-badge" data-grade="${person.reuseReview.grade}">${person.reuseReview.grade} · ${esc(grades[person.reuseReview.grade])} · Actor ${Number(person.reuseReview.actorIndex)}</span>`:'';
   const figure=(person,mode,{large=false,eager=false,art=person.artwork[mode],label}={})=>{
-    const url=unchartedMediaURL(art),caption=label||(mode==='fullbody'?'전신 원화':mode==='modeling'?'모델링 원화':mode==='realisticBust'?'RPG_Lab 실사 흉상':dk?(mode==='cover'?'전신':'초상'):(mode==='cover'?'Cover Art':'Bust'));
+    const realisticCaption=art?.origin==='sprite-web'?'실사 흉상 · Sprite 웹 납품':'RPG_Lab 실사 흉상';
+    const url=unchartedMediaURL(art),caption=label||(mode==='fullbody'?'전신 원화':mode==='modeling'?'모델링 원화':mode==='realisticBust'?realisticCaption:dk?(mode==='cover'?'전신':'초상'):(mode==='cover'?'Cover Art':'Bust'));
     const image=url?`<img src="${esc(url)}" alt="${esc(person.name)} · ${esc(caption)}" width="${Number(art.width)}" height="${Number(art.height)}"${!large&&!eager?' loading="lazy"':''} decoding="async">`:`<span class="uc-art-missing">${esc(caption)} 미등록</span>`;
     return `<figure data-art-mode="${mode}"><figcaption>${esc(caption)}</figcaption>${url?(large?`<a class="character-art-image" href="${esc(url)}" target="_blank" rel="noopener">${image}</a>${mode==='realisticBust'?`<a href="${esc(url)}" download>실사 흉상 원본 ↓</a>`:''}`:`<button type="button" class="uc-art-open" data-uc-open="${esc(person.id)}" data-uc-image="${mode}" aria-label="${esc(person.name)} ${esc(caption)} 확대"><span class="character-art-image">${image}</span></button>`):`<span class="character-art-image">${image}</span>`}<p class="character-art-status">${url?esc(labels[art.status]||art.status):'추가 예정'}</p></figure>`;
   };

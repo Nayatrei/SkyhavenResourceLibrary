@@ -201,7 +201,7 @@ def publish_troops(source,site,modeling_source=None):
     return dict(characters=len(people),troops=19,images=len(files),revision=revision)
 
 
-def publish_rpg_lab_portraits(source, site):
+def publish_realistic_portraits(source, site, *, sprite_web=False):
     from collections import Counter
     from link_production_art import write_roster
 
@@ -209,11 +209,14 @@ def publish_rpg_lab_portraits(source, site):
     catalog=json.loads((site/'artwork/uncharted.json').read_text(encoding='utf-8'))
     archive=json.loads((site/'artwork/catalog.json').read_text(encoding='utf-8'))
     art={item['id']:item for item in archive['items']}
-    rows=json.loads(Path(source).read_text(encoding='utf-8-sig'))['rows']
+    source=Path(source).resolve()
+    rows=json.loads(source.read_text(encoding='utf-8-sig'))['rows']
     packs={'FrontierGuild':'05.FrontierGuild','HarborTown':'06.HarborTown','SteampunkTown':'03.Steampunk_SQ'}
-    if (Counter(row['group'] for row in rows)!=dict(FrontierGuild=14,HarborTown=12,SteampunkTown=10) or
-            len({row['sourceCard'] for row in rows})!=36 or len({row['sha256'] for row in rows})!=36):
-        raise ValueError('Expected 36 distinct portraits for the three verified packs')
+    expected={'SteampunkTown':10} if sprite_web else {'FrontierGuild':14,'HarborTown':12,'SteampunkTown':10}
+    count=sum(expected.values())
+    if (Counter(row['group'] for row in rows)!=expected or len({row['sourceCard'] for row in rows})!=count or
+            len({row['sha256'] for row in rows})!=count):
+        raise ValueError('Portrait intake must match the expected packs and distinct identities')
     root=Path('K:/Unity Projects Personal/RPG_Lab/Assets/CelestialCycle/Character System/Content Packs').resolve()
     portraits=catalog.setdefault('realisticPortraits',{})
     copies={}
@@ -228,11 +231,25 @@ def publish_rpg_lab_portraits(source, site):
             raise ValueError('Existing art and prefab identities differ: '+key)
         path=Path(row['path']).resolve()
         prefab_path=Path(prefab['path']).resolve()
-        if (path.parent!=folder/'Portrait' or prefab_path.parent!=folder/'Prefabs' or path.suffix.lower()!='.png' or
+        if sprite_web:
+            factory=Path('K:/GUI WebUI/3DFactory/AssemblyLine/Output/Character').resolve()
+            production_key=f"SteampunkTown/{key}/V01/SQ"
+            front=factory/production_key/'01.Concept'/f'{key}_V01_Front.png'
+            if (not re.fullmatch(r'Steampunk_Kumana_[A-Za-z]+_SD',key) or
+                    row['ucId']!='skyhaven-steampunk-'+key.lower().replace('_','-') or
+                    path!=source.parent/(key+'.png') or row['productionKey']!=production_key or
+                    Path(row['source']['path']).resolve()!=front or row['source']['sha256']!=row['art'] or
+                    digest(front)!=row['art'] or
+                    row['modelSHA256'] not in {model['sourceHash'] for model in item['unity']['models']}):
+                raise ValueError('Sprite delivery, source art or model binding differs: '+key)
+        elif path.parent!=folder/'Portrait':
+            raise ValueError('Portrait must be in the verified RPG_Lab pack: '+key)
+        if (prefab_path.parent!=folder/'Prefabs' or path.suffix.lower()!='.png' or
                 not re.fullmatch('[a-f0-9]{64}',row['sha256']) or digest(path)!=row['sha256'] or
                 path.stat().st_size!=row['size'] or digest(prefab_path)!=prefab['sha256']):
-            raise ValueError('Verified RPG_Lab sources differ: '+key)
-        for target,value in ((path,row),(prefab_path,prefab)):
+            raise ValueError('Verified portrait or RPG_Lab prefab differs: '+key)
+        bindings=[(prefab_path,prefab)] if sprite_web else [(path,row),(prefab_path,prefab)]
+        for target,value in bindings:
             guid=Path(str(target)+'.meta').read_text(encoding='utf-8-sig')
             if not re.fullmatch('[a-f0-9]{32}',value['guid']) or not re.search(r'^guid: '+value['guid']+r'$',guid,re.M):
                 raise ValueError('Unity GUID differs: '+key)
@@ -240,10 +257,16 @@ def publish_rpg_lab_portraits(source, site):
             if image.format!='PNG' or image.size!=(1122,1402) or image.size!=(row['width'],row['height']):
                 raise ValueError('Portrait format or dimensions differ: '+key)
             image.verify()
+        if sprite_web:
+            with Image.open(path) as image:
+                if image.mode!='RGBA' or image.getchannel('A').getextrema()!=(0,255):
+                    raise ValueError('Sprite delivery must have transparent and opaque pixels: '+key)
         sha=row['sha256']
         relative='artwork/uncharted/media/'+sha+'.png'
         descriptor=dict(sourceArt=row['art'],art=dict(url=relative,sourceHash=sha,mediaHash=sha,
             width=row['width'],height=row['height'],status='current-web-art',storage='site'))
+        if sprite_web:
+            descriptor['art']['origin']='sprite-web'
         if key in portraits and portraits[key]!=descriptor:
             raise ValueError('Existing portrait differs: '+key)
         portraits[key]=descriptor
@@ -256,7 +279,7 @@ def publish_rpg_lab_portraits(source, site):
         target=site/relative
         if not target.exists():shutil.copy2(path,target)
         if digest(target)!=sha:raise ValueError('Portrait copy verification failed')
-    return dict(realisticBusts=len(copies),revision=write_roster(site,catalog))
+    return dict(verified=len(copies),realisticBusts=len(portraits),revision=write_roster(site,catalog))
 
 
 if __name__=='__main__':
@@ -265,11 +288,13 @@ if __name__=='__main__':
     inputs.add_argument('--source',type=Path)
     inputs.add_argument('--troops-intake',type=Path)
     inputs.add_argument('--rpg-lab-portraits',type=Path,help='Publish the verified Uncharted-only RPG_Lab portrait intake')
+    inputs.add_argument('--sprite-web-portraits',type=Path,help='Publish the verified Uncharted-only Steampunk Kumana web portraits')
     parser.add_argument('--modeling-source',type=Path,help='Separate Royal Court V2 references for the approved troop intake')
     parser.add_argument('--site',type=Path,default=Path(__file__).resolve().parents[1])
     args=parser.parse_args()
     if args.modeling_source and not args.troops_intake:parser.error('--modeling-source requires --troops-intake')
-    if args.rpg_lab_portraits:
-        print(json.dumps(publish_rpg_lab_portraits(args.rpg_lab_portraits,args.site)))
+    if args.rpg_lab_portraits or args.sprite_web_portraits:
+        print(json.dumps(publish_realistic_portraits(args.rpg_lab_portraits or args.sprite_web_portraits,
+            args.site,sprite_web=args.sprite_web_portraits is not None)))
     else:
         print(json.dumps(publish_troops(args.troops_intake,args.site,args.modeling_source) if args.troops_intake else publish(args.source,args.site)))

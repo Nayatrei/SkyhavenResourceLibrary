@@ -116,13 +116,18 @@ test('shared troop and Steampunk cards retain one model URL per identity across 
   }
 });
 
-test('the 36 RPG_Lab realistic portraits are Uncharted-only and keep the existing card identity',async()=>{
-  assert.equal(Object.keys(uc.realisticPortraits).length,36);
+test('the 46 realistic portraits are Uncharted-only and keep the existing card identity',async()=>{
+  assert.equal(Object.keys(uc.realisticPortraits).length,46);
   const connected=connectProductionArt({entities:[]},robots);
   const roster=includeSkyhavenInUncharted(uc,robots,connected.entities);
   const rows=filterUncharted(roster,{mode:'realisticBust'});
-  assert.equal(rows.length,36);
-  assert.equal(new Set(rows.map(p=>p.artwork.realisticBust.sourceHash)).size,36);
+  assert.equal(roster.characters.length,265);
+  assert.equal(rows.length,46);
+  assert.equal(new Set(rows.map(p=>p.artwork.realisticBust.sourceHash)).size,46);
+  assert.equal(filterUncharted(roster,{unit:'steampunk-town',mode:'realisticBust'}).length,20);
+  const sprite=rows.filter(p=>p.artwork.realisticBust.origin==='sprite-web');
+  assert.equal(sprite.length,10);
+  assert(sprite.every(p=>/^Steampunk_Kumana_[A-Za-z]+_SD$/.test(p.production.identityId)));
   assert.equal(filterUncharted(roster,{unit:'steampunk-town'}).length,24);
   assert.equal(filterUncharted(roster,{unit:'frontier-guild',mode:'realisticBust'}).length,14);
   assert.equal(filterUncharted(roster,{unit:'harbor-town',mode:'realisticBust'}).length,12);
@@ -138,5 +143,10 @@ test('the 36 RPG_Lab realistic portraits are Uncharted-only and keep the existin
   assert.equal(portrait.querySelectorAll('a[href]').length,2);
   assert(portrait.querySelector('a[download]').href.endsWith(held.artwork.realisticBust.url));
   assert(host.querySelector('dialog figure[data-art-mode=modeling]'));
+  await view.render({selectedId:sprite[0].id});
+  const spritePortrait=host.querySelector('dialog figure[data-art-mode=realisticBust]');
+  assert.match(spritePortrait.querySelector('figcaption').textContent,/Sprite 웹 납품/);
+  assert.doesNotMatch(spritePortrait.textContent,/RPG_Lab/);
+  assert.equal(spritePortrait.querySelector('a[download]').href,spritePortrait.querySelector('a[target]').href);
   view.hide();d.window.close();
 });
