@@ -39,7 +39,7 @@ def attach_previews(people, previews):
             raise ValueError('Unity preview identity or content mismatch: '+key)
         model = {k:preview[k] for k in ('sha256','bytes','sourceHash','art')}
         if key in already_published:
-            if person['production']['webModel'] != model or person['production']['publicModelUrl'] != expected:
+            if any(person['production']['webModel'].get(k)!=v for k,v in model.items()) or person['production']['publicModelUrl'] != expected:
                 raise ValueError('Published preview differs: '+key)
             continue
         person['production'].update(publicationKind='unity-preview',publicModelUrl=expected,
@@ -66,7 +66,15 @@ def append_unity_previews(site, release, receipt):
         else:
             additions.append(item)
     attach_previews(people, [*prior.values(), *additions])
-    catalog['counts']['publicModels'] = len(prior) + len(additions)
+    catalog['counts']['publicModels'] = sum(bool(p.get('production', {}).get('publicModelUrl')) for p in people.values())
+    revision = write_roster(site, catalog)
+    result = dict(added=[item['id'] for item in additions],publicModels=catalog['counts']['publicModels'],revision=revision)
+    Path(receipt).write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
+    return result
+
+
+def write_roster(site, catalog):
+    output = site/'artwork/uncharted.json'
     body = json.dumps(catalog,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
     revision = hashlib.sha256(body.encode()).hexdigest()
     index = site/'index.html'
@@ -76,7 +84,52 @@ def append_unity_previews(site, release, receipt):
     spec['unchartedArt']['revision'] = revision
     output.write_text(body,encoding='utf-8',newline='\n')
     index.write_text(html[:match.start(2)]+json.dumps(spec,ensure_ascii=False)+html[match.end(2):],encoding='utf-8',newline='\n')
-    result = dict(added=[item['id'] for item in additions],publicModels=catalog['counts']['publicModels'],revision=revision)
+    return revision
+
+
+def publish_shared_previews(site, release, receipt):
+    site = Path(site)
+    catalog = read(site/'artwork/uncharted.json')
+    people = {person['id']:person for person in catalog['characters']}
+    batch = read(release)
+    troop_ids = {p['id'] for p in people.values() if p.get('unitGrade')=='line-troop'}
+    kumana = {'uc-kumana-seraphis-mile', 'uc-kumana-kairen-vask', 'uc-kumana-riona-redwyn', 'uc-kumana-elian-crowe'}
+    if len(troop_ids)!=19 or len(batch)!=23 or {row['id'] for row in batch}!=troop_ids|kumana or len({row['sha256'] for row in batch})!=len(batch):
+        raise ValueError('Expected the 19 current troops and the four verified CharacterViewer entries')
+    for row in batch:
+        key = row['id']
+        person = people[key]
+        production = person['production']
+        digest = row['sha256']
+        is_troop = key in troop_ids
+        kind = 'production-preview' if is_troop else 'unity-preview'
+        url = f'https://comfy.genesisframeworks.com/comfy/skyhaven/files/Library/Characters/UC-{key}/Web/{digest}.glb'
+        if (row['publicationKind']!=kind or row['http']!=200 or row['cors'] not in ('https://skyhaven.genesisframeworks.com','*')
+                or row['url']!=url or any(not re.fullmatch('[a-f0-9]{64}', row[field]) for field in ('sha256','sourceHash','art'))
+                or type(row['bytes']) is not int or row['bytes']<=0 or row['art']!=person['artwork']['modeling']['sourceHash']
+                or production['identityId']!=key or row['candidate'] not in ('C01','C02')):
+            raise ValueError('Verified release identity differs: '+key)
+        model = {field:row[field] for field in ('sha256','bytes','sourceHash','art')}
+        if is_troop:
+            if (row['sourceHash']!=digest or production['candidate']!=row['candidate'] or
+                    not any(file['kind']=='staticGLB' and file['sourceHash']==digest and file['bytes']==row['bytes'] for file in production['files'])):
+                raise ValueError('Shared preview must match the selected static delivery: '+key)
+            group = {'navy':'해군 일반 전투원','pirate':'해적 일반 전투원'}[person['role']]
+            note = '선택 정적 모델을 공개했습니다. 손 최종 검수 중이며 게임 반영은 대기 중입니다.'
+        else:
+            change = 228 if key=='uc-kumana-riona-redwyn' else 227
+            if row['sourceProject']!='CharacterViewer' or row['changeset']!=change or row['candidate']!='C02':
+                raise ValueError('CharacterViewer installation revision differs: '+key)
+            model.update(sourceProject=row['sourceProject'],changeset=change)
+            group = 'SteampunkTown'
+            note = f'CharacterViewer cs{change} 프리팹의 FBX를 웹용 GLB로 변환했습니다.'
+        prior = production.get('publicModelUrl')
+        if prior and (prior!=url or production['webModel']!=model or production['publicationKind']!=kind):
+            raise ValueError('Refusing to replace an existing published model: '+key)
+        production.update(publicationKind=kind,publicModelUrl=url,webModel=model,candidate=row['candidate'],note=note)
+        person.setdefault('skyhaven',dict(name=person['name'],group=group))
+    catalog['counts']['publicModels'] = sum(bool(p.get('production', {}).get('publicModelUrl')) for p in people.values())
+    result = dict(shared=len(batch),publicModels=catalog['counts']['publicModels'],revision=write_roster(site,catalog))
     Path(receipt).write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
     return result
 
@@ -146,7 +199,13 @@ def publish(site, sources, receipt, unity_models=None):
         if person.get('productionTrack')=='art-only':
             raise ValueError('Art-only character has a model delivery: '+key)
         person['productionTrack'] = 'full'
-        person['artwork']['modeling'] = image(member['modelingArt'])
+        modeling = image(member['modelingArt'])
+        current = person.get('production', {})
+        if person.get('skyhaven') and current.get('publicationKind')=='unity-preview':
+            if current['identityId']!=member['id'] or modeling['sourceHash']!=current['webModel']['art']:
+                raise ValueError('Shared preview identity or artwork differs: '+key)
+            continue
+        person['artwork']['modeling'] = modeling
         person['production'] = dict(identityId=member['id'],version=member['version'],quality=member['quality'],
             candidate=member['candidate'],status=member['status'],publicationKind='unpublished',
             publicModelUrl=None,files=[model(member[k],k) for k in ('staticGLB','staticFBX','rigFBX') if member.get(k)],
@@ -168,7 +227,7 @@ def publish(site, sources, receipt, unity_models=None):
 
     if troop_count or companions:uc['counts']['fullBodies']=troop_count+companions
     attach_previews(people,previews)
-    uc['counts']['publicModels'] = len(previews)
+    uc['counts']['publicModels'] = sum(bool(p.get('production', {}).get('publicModelUrl')) for p in people.values())
 
     retired = set(finals['retireArtIds'])
     archive['items'] = [item for item in archive['items'] if item['id'] not in retired and not item.get('productionFamily') in {'factory-robot','robot-company'}]
@@ -243,11 +302,14 @@ if __name__=='__main__':
     parser.add_argument('--site',type=Path,default=Path(__file__).resolve().parents[1])
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--sources',type=Path)
+    source.add_argument('--publish-shared-previews',type=Path,help='Publish the explicit shared troop and CharacterViewer models')
     source.add_argument('--append-unity-previews',type=Path,help='Append verified RPG_Lab web releases to the existing catalog')
     parser.add_argument('--unity-models',type=Path,help='Complete verified RPG_Lab web release list')
     parser.add_argument('--receipt',type=Path,required=True)
     args = parser.parse_args()
-    if args.append_unity_previews:
+    if args.publish_shared_previews:
+        print(json.dumps(publish_shared_previews(args.site,args.publish_shared_previews,args.receipt),ensure_ascii=False))
+    elif args.append_unity_previews:
         print(json.dumps(append_unity_previews(args.site,args.append_unity_previews,args.receipt),ensure_ascii=False))
     else:
         print(json.dumps(publish(args.site,args.sources,args.receipt,args.unity_models),ensure_ascii=False))

@@ -3,7 +3,12 @@ export const DK4_API='/comfy/skyhaven/api/library/dk4-art';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={'user-accepted':'사용자 채택','current-web-art':'현행 원화',candidate:'미선택 시안',delivered:'제작본 · 채택 미확인','retouch-unconfirmed':'리터치 · 채택 미확인','review-art':'검토용 원화 · 사용자 채택 미확인'};
 const modes={both:'함께 보기',cover:'Cover Art',bust:'Bust Mode',fullbody:'전신 원화',modeling:'모델링 원화','3d':'3D 모델'};
-const units=[{id:'line-troop',name:'무명 일반 전투원'},{id:'unassigned-companion',name:'Unassigned 동료 리스트'}];
+const units=[{id:'line-troop',name:'무명 일반 전투원'},{id:'navy-troop',name:'해군 일반 전투원'},
+  {id:'pirate-troop',name:'해적 일반 전투원'},{id:'steampunk-town',name:'Steampunk Town'},
+  {id:'unassigned-companion',name:'Unassigned 동료 리스트'}];
+const matchesUnit=(person,unit)=>!unit||person.unitGrade===unit||
+  (unit==='steampunk-town'?person.skyhaven?.group==='SteampunkTown':
+    person.unitGrade==='line-troop'&&unit===person.role+'-troop');
 const tracks={'art-only':'원화 전용',full:'Full Pipeline'};
 function modesForTrack(catalog,track){
   if(track!=='art-only')return modes;
@@ -13,8 +18,16 @@ function modesForTrack(catalog,track){
 }
 const productionLabels={'modeling-art-delivered':'모델링 원화 납품 · 게임 모델 제작 대기','art-approved-awaiting-modeling':'전신·버스트 승인 · 모델 제작 대기','static-model-delivered':'정적 모델 납품','rig-for-review':'리깅 검토본','UV-and-rig-review':'UV·리깅 검토본'};
 export function unityPreview(person){
+  return person.production?.publicationKind==='unity-preview'?publicPreview(person):null;
+}
+
+export function publicPreview(person){
   const p=person.production,m=p?.webModel;
-  if(p?.publicationKind!=='unity-preview'||!m||m.art!==person.artwork.modeling?.sourceHash||
+  if(p?.publicationKind==='factory-preview'){
+    return p.model?.url===p.publicModelUrl&&p.model?.sourceHash&&
+      /^https:\/\/3d\.genesisframeworks\.com\/(?:comfy\/)?api\/skyhaven\/(?:files|review-files)\//.test(p.model.url)?p.model:null;
+  }
+  if(!['unity-preview','production-preview'].includes(p?.publicationKind)||!m||m.art!==person.artwork.modeling?.sourceHash||
       !/^[a-z0-9-]+$/.test(person.id)||!/^[a-f0-9]{64}$/.test(m.sha256))return null;
   const url=`https://comfy.genesisframeworks.com/comfy/skyhaven/files/Library/Characters/UC-${person.id}/Web/${m.sha256}.glb`;
   if(p.publicModelUrl!==url)return null;
@@ -22,25 +35,30 @@ export function unityPreview(person){
 }
 
 export function unityCards(catalog){
-  return catalog.characters.filter(unityPreview).map(person=>({
-    id:'uncharted/'+person.id,name:person.name,category:'characters',group:'Uncharted Chronicle',
-    game:'uncharted',unchartedId:person.id,variants:[],aliases:[person.id,person.nameEn,person.roleLabel,person.region],
-    cover:{url:unchartedMediaURL(person.artwork.modeling)}
+  return catalog.characters.filter(publicPreview).map(person=>({
+    id:'uncharted/'+person.id,name:person.name,category:'characters',group:person.skyhaven?.group||'Uncharted Chronicle',
+    game:'uncharted',unchartedId:person.id,previewLabel:previewLabel(person),variants:[],aliases:[person.id,person.nameEn,person.roleLabel,person.region],
+    cover:{url:unchartedMediaURL(person.artwork.fullbody||person.artwork.modeling)}
   }));
+}
+
+function previewLabel(person){
+  const kind=person.production?.publicationKind;
+  return kind==='production-preview'?'3D · 정적 검토':kind==='factory-preview'?'3D · Factory 모델':'Unity · 3D';
 }
 
 export function productionHTML(person,{expanded=false}={}){
   const p=person.production;if(!p)return '';
-  const file=unityPreview(person);
+  const file=publicPreview(person);
   const action=file?'3D 모델 · 원화 보기':'제작 정보·원화 확대';
-  const records=expanded?`<p>${esc(p.note)}</p><details><summary>제작 파일·SHA 확인</summary>${file?`<p>웹 GLB <code>${file.sourceHash}</code></p><p>Unity FBX <code>${esc(p.webModel.sourceHash)}</code></p>`:''}${p.files.map(f=>`<p>${esc(f.kind)} · ${esc(f.name)}${Number.isSafeInteger(f.bytes)?' · '+f.bytes.toLocaleString('ko-KR')+' bytes':''}<br><code>${esc(f.sourceHash)}</code></p>`).join('')}</details>`:
+  const records=expanded?`<p>${esc(p.note)}</p><details><summary>제작 파일·SHA 확인</summary>${file?`<p>공개 ${file.extension.toUpperCase()} <code>${esc(file.sourceHash)}</code></p>${p.publicationKind==='unity-preview'?`<p>${esc(p.webModel.sourceProject||'Unity')} FBX <code>${esc(p.webModel.sourceHash)}</code></p>`:''}`:''}${p.files.map(f=>`<p>${esc(f.kind)} · ${esc(f.name)}${Number.isSafeInteger(f.bytes)?' · '+f.bytes.toLocaleString('ko-KR')+' bytes':''}<br><code>${esc(f.sourceHash)}</code></p>`).join('')}</details>`:
     `<button type="button" data-uc-open="${esc(person.id)}">${action}</button>`;
-  return `<section class="uc-production"><h3>${file?'Unity · 3D 공개':'공개 3D 연결 대기'}</h3><p>${esc(p.version)} / ${esc(p.quality)} · ${p.candidate?esc(p.candidate)+' · ':''}${file?'이전 제작 기록 · ':''}${esc(productionLabels[p.status]||p.status)}</p>${records}</section>`;
+  return `<section class="uc-production"><h3>${file?previewLabel(person)+(p.publicationKind==='unity-preview'?' 공개':''):'공개 3D 연결 대기'}</h3><p>${esc(p.version)} / ${esc(p.quality)} · ${p.candidate?esc(p.candidate)+' · ':''}${p.publicationKind==='unity-preview'?'이전 제작 기록 · ':''}${esc(productionLabels[p.status]||p.status)}</p>${records}</section>`;
 }
 
 function showPreview(host,person,signal){
-  const file=unityPreview(person);
-  const folder={id:person.id,name:person.name,files:[file]};
+  const file=publicPreview(person);
+  const folder={id:person.id,name:person.name,files:[file,...(person.production.textures||[])]};
   async function load(){
     const attempt=new AbortController();
     const cancel=()=>{clearTimeout(timer);attempt.abort();};
@@ -69,7 +87,7 @@ function showPreview(host,person,signal){
 const grades={A:'우선 검토',B:'차별화 후 검토',C:'재사용 보류'};
 const PAGE_SIZE=36;
 export function unchartedMediaURL(art,base=new URL('../',import.meta.url)){
-  return art&&/^artwork\/(uncharted|dk4)\/media\/[a-f0-9]{64}\.(png|jpe?g|webp)$/.test(art.url)&&/^[a-f0-9]{64}$/.test(art.sourceHash)&&art.url.split('/').pop().split('.')[0]===(art.mediaHash||art.sourceHash)?new URL(art.url,base).href:'';
+  return art&&/^artwork\/(?:(?:uncharted|dk4)\/)?media\/[a-f0-9]{64}\.(png|jpe?g|webp)$/.test(art.url)&&/^[a-f0-9]{64}$/.test(art.sourceHash)&&art.url.split('/').pop().split('.')[0]===(art.mediaHash||art.sourceHash)?new URL(art.url,base).href:'';
 }
 export function unchartedState(catalog,url,prefix='uc'){
   const params=new URL(url).searchParams;
@@ -95,7 +113,7 @@ export function fleetRoster(catalog,id){
 export function filterUncharted(catalog,{query='',scope='all',leader='',role='',faction='',grade='',track='',mode='both',unit=''}={}){
   const words=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const project=catalog.projectId||'uncharted';
-  return catalog.characters.filter(person=>(!unit||person.unitGrade===unit)&&(mode!=='fullbody'||!!person.artwork.fullbody)&&(!track||person.productionTrack===track)&&(mode!=='3d'||unityPreview(person))&&(mode!=='modeling'||!!person.artwork.modeling)&&(mode!=='cover'||project!=='uncharted'||!!person.artwork.cover)&&(mode!=='bust'||project!=='uncharted'||!!person.artwork.bust)&&(scope==='all'||scope===project||scope==='remake'&&!catalog.projectId)&&(!leader||inFleet(catalog,person,leader))&&(!role||inRole(catalog,person,role))&&(!faction||person.factionId===faction)&&(!grade||person.reuseReview?.grade===grade)&&words.every(word=>[person.name,person.nameEn,person.sourceName,person.sourceId,person.id,person.actorIndex,person.roleLabel,person.region,person.summary,person.production?.version,person.production?.quality,catalog.factions.find(f=>f.id===person.factionId)?.name].join(' ').toLocaleLowerCase().includes(word)));
+  return catalog.characters.filter(person=>matchesUnit(person,unit)&&(mode!=='fullbody'||!!person.artwork.fullbody)&&(!track||person.productionTrack===track)&&(mode!=='3d'||publicPreview(person))&&(mode!=='modeling'||!!person.artwork.modeling)&&(mode!=='cover'||project!=='uncharted'||!!person.artwork.cover)&&(mode!=='bust'||project!=='uncharted'||!!person.artwork.bust)&&(scope==='all'||scope===project||scope==='remake'&&!catalog.projectId)&&(!leader||inFleet(catalog,person,leader))&&(!role||inRole(catalog,person,role))&&(!faction||person.factionId===faction)&&(!grade||person.reuseReview?.grade===grade)&&words.every(word=>[person.name,person.nameEn,person.sourceName,person.sourceId,person.id,person.actorIndex,person.roleLabel,person.region,person.summary,person.production?.version,person.production?.quality,catalog.factions.find(f=>f.id===person.factionId)?.name].join(' ').toLocaleLowerCase().includes(word)));
 }
 export function createUnchartedArt({host,fetchJSON,isActive,project='uncharted',getURL=()=>location.href,replaceURL=url=>history.replaceState(null,'',url),navigate=hash=>{location.hash=hash;}}){
   const dk=project==='dk4',title=dk?'DK 원화':'Uncharted 원화 · 3D',prefix=dk?'dk':'uc',route='#characters/'+project,api=dk?DK4_API:UNCHARTED_API;
@@ -116,7 +134,7 @@ export function createUnchartedArt({host,fetchJSON,isActive,project='uncharted',
       return `<button type="button" data-uc-track="${key}" aria-pressed="${state.track===key}">${label} <b>${count}</b></button>`;
     }).join('');
     const full=matches.filter(p=>p.productionTrack==='full');
-    const published=full.filter(unityPreview).length;
+    const published=full.filter(publicPreview).length;
     const note=state.track==='art-only'?'현재 원화만 등록한 인물입니다. 모델링과 리깅은 포함되지 않습니다.':
       state.track==='full'?`<span>모델링 원화 → 3D 제작 → 리깅 → Unity 적용</span> <span>3D 공개 ${published}명, 미공개 ${full.length-published}명</span>`:'';
     return `<div class="uc-tracks" role="group" aria-label="제작 범위">${buttons}</div>${note?`<p class="uc-track-note">${note}</p>`:''}`;
@@ -131,8 +149,8 @@ export function createUnchartedArt({host,fetchJSON,isActive,project='uncharted',
   function open(person){
     if(dialog?.open&&dialog.dataset.person===person.id)return;
     removeDialog();dialog=host.ownerDocument.createElement('dialog');dialog.className='character-art-dialog uc-art-dialog'+(dk?' dk4-art':'');dialog.dataset.person=person.id;dialog.setAttribute('aria-labelledby',prefix+'-art-title');dialog.setAttribute('closedby','any');
-    const review=person.reuseReview,file=unityPreview(person);
-    dialog.innerHTML=`<header><div><small>${esc(catalog.project)} · ${esc(person.region)}</small><h2 id="${prefix}-art-title">${esc(person.name)}</h2></div><form method="dialog"><button aria-label="원화 닫기" value="close">닫기 ×</button></form></header><div class="character-art-dialog-scroll"><p>${esc(person.roleLabel)}${person.nameStatus?' · '+esc(person.nameStatus):''}${person.shortName?' · '+esc(person.shortName):''}</p>${trackBadge(person)}${badge(person)}${file?`<section class="uc-model"><header><strong>Unity · 3D 모델</strong><a href="${file.url}" target="_blank" rel="noopener">GLB 열기 ↗</a></header><div data-uc-preview></div></section>`:''}<div class="uc-art-pair">${['cover','fullbody','bust','modeling'].filter(mode=>person.artwork[mode]).map(mode=>figure(person,mode,{large:true})).join('')}</div><p>${esc(person.summary)}</p>${productionHTML(person,{expanded:true})}${review?`<section class="uc-review-detail"><h3>재사용 검토</h3><p>${esc(review.finding)}</p><p>${esc(review.requiredBeforeReuse)}</p><small>A/B/C는 제작 검토 분류이며 법적 사용 허가를 뜻하지 않습니다.</small></section>`:''}${person.gallery?.length?`<details class="uc-final-gallery"><summary>다른 최종 원화 · ${person.gallery.length}장</summary><div class="uc-art-pair">${person.gallery.map(art=>figure(person,'bust',{large:true,art,label:art.label})).join('')}</div></details>`:''}<details><summary>원화 상태·SHA 확인</summary>${person.sourceId?`<p>원본 분류 ID: ${esc(person.sourceId)}${person.sourceName?' · '+esc(person.sourceName):''}</p>`:''}${[...Object.entries(person.artwork).filter(([,art])=>art),...(person.gallery||[]).map(art=>[art.label,art])].map(([mode,art])=>`<p>${esc(mode)} · ${esc(labels[art.status])}<br>원본 SHA <code>${esc(art.sourceHash)}</code>${art.mediaHash&&art.mediaHash!==art.sourceHash?`<br>웹 열람본 SHA <code>${esc(art.mediaHash)}</code>`:''}</p>`).join('')}</details></div>`;
+    const review=person.reuseReview,file=publicPreview(person);
+    dialog.innerHTML=`<header><div><small>${esc(catalog.project)} · ${esc(person.region)}</small><h2 id="${prefix}-art-title">${esc(person.name)}</h2></div><form method="dialog"><button aria-label="원화 닫기" value="close">닫기 ×</button></form></header><div class="character-art-dialog-scroll"><p>${esc(person.roleLabel)}${person.nameStatus?' · '+esc(person.nameStatus):''}${person.shortName?' · '+esc(person.shortName):''}</p>${trackBadge(person)}${badge(person)}${file?`<section class="uc-model"><header><strong>${previewLabel(person)} 모델</strong><a href="${esc(file.url)}" target="_blank" rel="noopener">${file.extension.toUpperCase()} 열기 ↗</a></header><div data-uc-preview></div></section>`:''}<div class="uc-art-pair">${['cover','fullbody','bust','modeling'].filter(mode=>person.artwork[mode]).map(mode=>figure(person,mode,{large:true})).join('')}</div><p>${esc(person.summary)}</p>${productionHTML(person,{expanded:true})}${review?`<section class="uc-review-detail"><h3>재사용 검토</h3><p>${esc(review.finding)}</p><p>${esc(review.requiredBeforeReuse)}</p><small>A/B/C는 제작 검토 분류이며 법적 사용 허가를 뜻하지 않습니다.</small></section>`:''}${person.gallery?.length?`<details class="uc-final-gallery"><summary>다른 최종 원화 · ${person.gallery.length}장</summary><div class="uc-art-pair">${person.gallery.map(art=>figure(person,'bust',{large:true,art,label:art.label})).join('')}</div></details>`:''}<details><summary>원화 상태·SHA 확인</summary>${person.sourceId?`<p>원본 분류 ID: ${esc(person.sourceId)}${person.sourceName?' · '+esc(person.sourceName):''}</p>`:''}${[...Object.entries(person.artwork).filter(([,art])=>art),...(person.gallery||[]).map(art=>[art.label,art])].map(([mode,art])=>`<p>${esc(mode)} · ${esc(labels[art.status])}<br>원본 SHA <code>${esc(art.sourceHash)}</code>${art.mediaHash&&art.mediaHash!==art.sourceHash?`<br>웹 열람본 SHA <code>${esc(art.mediaHash)}</code>`:''}</p>`).join('')}</details></div>`;
     dialog.addEventListener('close',event=>{if(event.target!==dialog)return;removeDialog();if(!isActive())return;const url=new URL(getURL());url.hash=route;replaceURL(url);trigger?.focus();});
     host.append(dialog);dialog.showModal();dialog.querySelector('button').focus();
     const stage=dialog.querySelector('[data-uc-preview]');
@@ -141,7 +159,7 @@ export function createUnchartedArt({host,fetchJSON,isActive,project='uncharted',
   function draw(focus){
     removeDialog();
     const rows=filterUncharted(catalog,{query,scope,...state}),pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE)),page=Math.min(state.page,pages),start=(page-1)*PAGE_SIZE;
-    const select=(key,label,options,field)=>`<label class="catalog-field">${label}<select id="uc-${key}" data-uc-filter="${key}"><option value="">전체</option>${options.map(option=>{const count=catalog.characters.filter(person=>(!state.track||person.productionTrack===state.track)&&(field==='protagonistId'?inFleet(catalog,person,option.id):field==='role'?inRole(catalog,person,option.id):person[field]===option.id)).length;return `<option value="${esc(option.id)}"${state[key]===option.id?' selected':''}>${esc(option.name)} · ${count}${!count?' · 추가 예정':''}</option>`;}).join('')}</select></label>`;
+    const select=(key,label,options,field)=>`<label class="catalog-field">${label}<select id="uc-${key}" data-uc-filter="${key}"><option value="">전체</option>${options.map(option=>{const count=catalog.characters.filter(person=>(!state.track||person.productionTrack===state.track)&&(field==='protagonistId'?inFleet(catalog,person,option.id):field==='role'?inRole(catalog,person,option.id):field==='unitGrade'?matchesUnit(person,option.id):person[field]===option.id)).length;return `<option value="${esc(option.id)}"${state[key]===option.id?' selected':''}>${esc(option.name)} · ${count}${!count?' · 추가 예정':''}</option>`;}).join('')}</select></label>`;
     const hasReview=!!catalog.review;
     const shownModes=Object.entries(dk?dkModes:modesForTrack(catalog,state.track)).filter(([key])=>state.unit!=='unassigned-companion'||['both','fullbody'].includes(key));
     host.innerHTML=`<div class="library-heading"><h1>${title}</h1></div><section class="character-art-archive uncharted-art${dk?' dk4-art':''}" data-view="${state.mode}">${trackFilters()}${state.track?'':`<p class="character-art-source-note">${catalog.counts.characters}명 · ${dk?'전신':'Cover Art'} ${catalog.counts.covers}장${catalog.counts.fullBodies?` · 전신 원화 ${catalog.counts.fullBodies}장`:''} · ${dk?'초상':'Bust'} ${catalog.counts.busts}장. 원화 상태와 게임 적용은 별도로 관리합니다.${catalog.counts.modeling?` 모델링 원화 ${catalog.counts.modeling}장 · 공개 3D ${catalog.counts.publicModels||0}명 · 연결 대기 ${catalog.counts.production-(catalog.counts.publicModels||0)}명.`:''}</p>`}<search class="character-art-filters uc-art-filters" aria-label="${title} 인물 분류">${catalog.protagonists.length?select('leader','주인공 선단',catalog.protagonists,'protagonistId'):''}${select('role','인물 분류',catalog.roles,'role')}${select('faction','세력',catalog.factions,'factionId')}${!dk&&catalog.characters.some(p=>p.unitGrade)?select('unit','인물 유형',units,'unitGrade'):''}</search>${fleetRoster(catalog,state.leader)}${hasReview?`<div class="character-art-filters uc-grade-filters" role="group" aria-label="Actor 80–219 재사용 검토"><button type="button" data-uc-grade="" aria-pressed="${!state.grade}">전체</button>${Object.entries(grades).map(([grade,label])=>`<button type="button" data-uc-grade="${grade}" aria-pressed="${state.grade===grade}">${grade} · ${label} <span>${catalog.review.counts[grade]}</span></button>`).join('')}</div><p class="character-art-source-note">A/B/C는 Actor 80–219의 제작 검토 분류입니다. 사용자 채택·법적 사용 허가와 별개입니다.</p>`:''}${shownModes.length<3?'':`<div class="character-art-filters" role="group" aria-label="원화 보기">${shownModes.map(([mode,label])=>`<button type="button" data-uc-mode="${mode}" aria-pressed="${state.mode===mode}">${label}</button>`).join('')}</div>`}<p class="character-art-results" role="status" tabindex="-1">${rows.length}명${rows.length?` · ${start+1}–${Math.min(start+PAGE_SIZE,rows.length)} 표시`:''}${state.role==='npc'&&!catalog.characters.some(p=>p.role==='npc')?' · NPC 추가 예정':''}</p><div class="character-art-grid">${rows.slice(start,start+PAGE_SIZE).map((person,index)=>{const shown=visibleModes(person);return `<article class="character-art-card" data-uc-character="${esc(person.id)}"><header class="character-art-copy"><div class="uc-card-meta"><small>${esc(person.region)} · ${esc(catalog.roles.find(role=>role.id===person.role)?.name)}</small>${trackBadge(person)}</div><h2>${esc(person.name)}</h2><span>${esc(person.nameEn)}</span><span>${esc(person.roleLabel)}</span>${badge(person)}${departureCompanion(catalog,person)?'<span>선단 관계: 출항 동료</span>':''}${person.nameStatus?`<span>이름 상태: ${esc(person.nameStatus)}${person.shortName?' · '+esc(person.shortName):''}</span>`:''}</header><div class="uc-art-pair" data-single="${shown.length===1}" data-count="${shown.length}">${shown.map(mode=>figure(person,mode,{eager:index===0})).join('')}</div>${productionHTML(person)}</article>`;}).join('')||'<p class="empty">이 분류에 등록된 인물이 없습니다.</p>'}</div>${pages>1?`<nav class="uc-art-pagination" aria-label="원화 목록 페이지"><button type="button" data-uc-page="${page-1}"${page===1?' disabled':''}>← 이전</button><span>${page} / ${pages}</span><button type="button" data-uc-page="${page+1}"${page===pages?' disabled':''}>다음 →</button></nav>`:''}</section>`;
