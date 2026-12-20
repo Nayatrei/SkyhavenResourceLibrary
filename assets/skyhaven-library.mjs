@@ -7,8 +7,8 @@ import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
 import {connectProductionArt} from './skyhaven-production-art.mjs?v=shared-roster';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
-import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=realistic-bust';
-import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs?v=realistic-bust';
+import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=sprite-web-bust';
+import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs?v=sprite-web-bust';
 import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
 import {createOwnedAssetList} from './skyhaven-owned-assets.mjs?v=20261119-navigation-v1';
 import {commandNavigation} from './skyhaven-command.mjs?v=20261214-uc45-teams';

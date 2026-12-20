@@ -1,4 +1,4 @@
-import {publicPreview,unchartedMediaURL} from './skyhaven-uncharted-art.mjs?v=realistic-bust';
+import {publicPreview,unchartedMediaURL} from './skyhaven-uncharted-art.mjs?v=sprite-web-bust';
 import {preferredArtModel} from './skyhaven-production-art.mjs?v=shared-roster';
 import {finalLabel} from './skyhaven-factory-finals.mjs';
 import {reviewLabel} from './skyhaven-factory-reviews.mjs';

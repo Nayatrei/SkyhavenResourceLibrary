@@ -94,3 +94,5 @@ Unity 프리뷰를 추가할 때는 RPG_Lab 설치 프리팹이 가리키는 FBX
 ### RPG_Lab 실사 흉상
 
 `python tools/publish_uncharted_art.py --rpg-lab-portraits <RPG-Lab-Portrait-Inputs.json>`는 스팀펑크 10명·Frontier Guild 14명·Harbor Town 12명의 설치 팩 Portrait를 기존 원화 ID에 연결합니다. 원본 PNG·SHA·Unity GUID를 대조하고 Uncharted의 **실사 흉상** 보기와 상세 확대·원본 링크에 표시합니다. 기존 전신·버스트와 각 캐릭터의 모델 링크는 보존합니다. 길드 의상 검수 5명은 원화와 실사 흉상을 열 수 있습니다.
+
+`python tools/publish_uncharted_art.py --sprite-web-portraits <Sprite-Web-10.json>`는 스팀펑크 쿠마나 10명의 투명 PNG를 기존 카드에 추가합니다. V01/SQ 정면 원화·프리팹·모델의 해시를 대조하며, 상세와 갤러리에 Sprite 웹 납품 출처를 표시합니다. 실사 흉상은 전체 46장, 스팀펑크 20장입니다.
