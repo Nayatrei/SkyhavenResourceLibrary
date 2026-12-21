@@ -67,9 +67,9 @@ Uncharted는 기존13명과 그 원화23장을 유지하고 A74 범용 역할 �
 동일 publisher에 `projectId: "dk4"`를 주면 `artwork/dk4.json` 및 `dk4Art` 정적 경로를 게시합니다. 새 이미지의 `webOptimized: true`는 **원본 크기 그대로 WebP quality94 열람본**을 만들고 원본 `sourceHash`와 실제 웹 바이트 `mediaHash`를 분리합니다. 원본 파일은 수정하지 않습니다. 열람본은 `artwork/dk4/media/<mediaHash>.webp`를 두 카탈로그가 공유하며 최초 변환 뒤 기존 바이트를 검증해 재사용합니다. 기존 Uncharted 원화의 URL/상태/바이트는 바꾸지 않습니다. `gallery`에는 다른 최종 원화만 등록합니다.
 # 제작 원화·모델 상태 연결
 
-`tools/link_production_art.py`는 기존 인물 ID와 커버·버스트를 보존하며, 명시적인 제작 ID 대조로 모델링 원화와 버전·품질·후보·검토 상태·파일 SHA를 연결합니다. 기존 고정 목록의 Full Pipeline 93명 중 84명은 공개 3D를 열 수 있습니다. 일반 전투원 19명은 선택 정적 GLB를 열 수 있고 손 최종 검수 중으로 표시합니다. 일반 전투원은 제작 후보·파일명·크기·SHA를 확인할 수 있습니다. 전체 219명에는 별도 동료 후보 52명이 포함됩니다. 버스트는 167장, 커버는 26장, 모델링 원화는 93장입니다. 카스티야 버스트 3장은 검토용입니다.
+`tools/link_production_art.py`는 기존 인물 ID와 커버·버스트를 보존하며, 명시적인 제작 ID 대조로 모델링 원화와 버전·품질·후보·검토 상태·파일 SHA를 연결합니다. 기존 고정 목록의 Full Pipeline 93명 중 91명은 공개 3D를 열 수 있습니다. 일반 전투원 19명은 선택 정적 GLB를 열 수 있고 손 최종 검수 중으로 표시합니다. 일반 전투원은 제작 후보·파일명·크기·SHA를 확인할 수 있습니다. 전체 219명에는 별도 동료 후보 52명이 포함됩니다. 버스트는 167장, 커버는 26장, 모델링 원화는 93장입니다. 카스티야 버스트 3장은 검토용입니다.
 
-Unity 프리뷰를 추가할 때는 RPG_Lab 설치 프리팹이 가리키는 FBX와 모델링 원화 해시를 검증하고, 실제 공개 GET으로 확인한 GLB 목록을 `python tools/link_production_art.py --append-unity-previews <release.json> --receipt <receipt.json>`에 전달합니다. 이 단계에서 기존 공개 ID·URL·해시는 보존됩니다. 제작 납품 파일의 메타데이터는 이 공개 목록과 별도로 관리합니다.
+Unity 프리뷰를 추가할 때는 RPG_Lab 설치 프리팹이 가리키는 FBX와 모델링 원화 해시를 검증하고, 실제 공개 GET으로 확인한 GLB 목록을 `python tools/link_production_art.py --append-unity-previews <release.json> --receipt <receipt.json>`에 전달합니다. 이 단계에서 기존 공개 ID·URL·해시는 보존됩니다. CharacterViewer 검수본은 같은 명령에 검증한 프로젝트명과 변경세트를 전달하여 RPG_Lab 설치 상태와 구분합니다. 제작 납품 파일의 메타데이터는 이 공개 목록과 별도로 관리합니다.
 
 두 범위의 일반 전투원과 쿠마나 공유 미리보기는 공개 GET·SHA 확인을 마친 뒤 `python tools/link_production_art.py --publish-shared-previews <release.json> --receipt <receipt.json>`으로 등록합니다. 해군 12명과 해적 7명은 별도 유형으로 표시됩니다. Steampunk Town은 기존 20명의 원화와 4명의 CharacterViewer 프리뷰를 합쳐 24명을 표시합니다. 기존 20명의 공개 모델 URL은 Factory가 제공합니다. 원래 ID와 원화·모델 주소를 공유하고 Uncharted의 `name` 및 Skyhaven의 `skyhaven.name`을 독립적으로 사용합니다. 원화 아카이브에서 시작한 기존 스팀펑크의 Uncharted 표기명은 `unchartedName`으로 지정할 수 있습니다.
 

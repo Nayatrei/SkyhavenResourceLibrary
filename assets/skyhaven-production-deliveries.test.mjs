@@ -16,15 +16,15 @@ function setup(hash){
   const host=d.window.document.querySelector('main');
   return {d,host,options:{host,isActive:()=>true,getURL:()=>d.window.location.href,replaceURL:url=>d.window.history.replaceState(null,'',url)}};
 }
-test('167 identities have distinct busts, with 84 public previews and review-only Castile art',()=>{
-  assert.deepEqual(uc.counts,{characters:167,covers:26,busts:167,modeling:93,production:93,publicModels:84,fullBodies:19});
+test('167 identities have distinct busts, with 91 public previews and review-only Castile art',()=>{
+  assert.deepEqual(uc.counts,{characters:167,covers:26,busts:167,modeling:93,production:93,publicModels:91,fullBodies:19});
   assert.equal(new Set(uc.characters.map(p=>p.id)).size,167);
   assert.equal(filterUncharted(uc,{mode:'modeling'}).length,93);
   assert.equal(filterUncharted(uc,{mode:'cover'}).length,26);
   const publicCast=filterUncharted(uc,{mode:'3d'});
-  assert.equal(publicCast.length,84);
-  assert.equal(new Set(publicCast.map(p=>publicPreview(p).sourceHash)).size,84);
-  assert.equal(unityCards(uc).length,84);
+  assert.equal(publicCast.length,91);
+  assert.equal(new Set(publicCast.map(p=>publicPreview(p).sourceHash)).size,91);
+  assert.equal(unityCards(uc).length,91);
   const [a,b]=publicCast.filter(unityPreview);
   assert.equal(unityPreview({...a,production:b.production}),null);
   assert.equal(unityPreview({...a,production:{...a.production,publicModelUrl:'https://example.org/x.glb'}}),null);

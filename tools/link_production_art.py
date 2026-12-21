@@ -38,13 +38,19 @@ def attach_previews(people, previews):
                 or type(preview['bytes']) is not int or preview['bytes']<=0):
             raise ValueError('Unity preview identity or content mismatch: '+key)
         model = {k:preview[k] for k in ('sha256','bytes','sourceHash','art')}
+        note = 'RPG_Lab 프리팹에 연결된 모델을 웹용 GLB로 변환했습니다. 게임 내 동작과 최종 품질 검수는 별도입니다.'
+        if 'sourceProject' in preview:
+            change = preview.get('changeset')
+            if preview['sourceProject']!='CharacterViewer' or type(change) is not int or change<=0:
+                raise ValueError('Invalid CharacterViewer preview provenance: '+key)
+            model.update(sourceProject=preview['sourceProject'],changeset=change)
+            note = f'CharacterViewer cs{change} 승인 프리팹의 웹 미리보기입니다. RPG_Lab 설치 대기 중입니다.'
         if key in already_published:
             if any(person['production']['webModel'].get(k)!=v for k,v in model.items()) or person['production']['publicModelUrl'] != expected:
                 raise ValueError('Published preview differs: '+key)
             continue
         person['production'].update(publicationKind='unity-preview',publicModelUrl=expected,
-            webModel=model,
-            note='RPG_Lab 프리팹에 연결된 모델을 웹용 GLB로 변환했습니다. 게임 내 동작과 최종 품질 검수는 별도입니다.')
+            webModel=model,note=note)
 
 
 def append_unity_previews(site, release, receipt):
@@ -64,6 +70,8 @@ def append_unity_previews(site, release, receipt):
             if any(item.get(field) != value for field,value in prior[key].items()):
                 raise ValueError('Refusing to replace a published preview: '+key)
         else:
+            if people[key]['production'].get('publicModelUrl'):
+                raise ValueError('Refusing to replace a published preview: '+key)
             additions.append(item)
     attach_previews(people, [*prior.values(), *additions])
     catalog['counts']['publicModels'] = sum(bool(p.get('production', {}).get('publicModelUrl')) for p in people.values())
@@ -201,9 +209,9 @@ def publish(site, sources, receipt, unity_models=None):
         person['productionTrack'] = 'full'
         modeling = image(member['modelingArt'])
         current = person.get('production', {})
-        if person.get('skyhaven') and current.get('publicationKind')=='unity-preview':
+        if current.get('publicationKind')=='unity-preview' and current['webModel'].get('sourceProject')=='CharacterViewer':
             if current['identityId']!=member['id'] or modeling['sourceHash']!=current['webModel']['art']:
-                raise ValueError('Shared preview identity or artwork differs: '+key)
+                raise ValueError('CharacterViewer preview identity or artwork differs: '+key)
             continue
         person['artwork']['modeling'] = modeling
         person['production'] = dict(identityId=member['id'],version=member['version'],quality=member['quality'],
@@ -303,7 +311,7 @@ if __name__=='__main__':
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--sources',type=Path)
     source.add_argument('--publish-shared-previews',type=Path,help='Publish the explicit shared troop and CharacterViewer models')
-    source.add_argument('--append-unity-previews',type=Path,help='Append verified RPG_Lab web releases to the existing catalog')
+    source.add_argument('--append-unity-previews',type=Path,help='Append verified Unity project web releases to the existing catalog')
     parser.add_argument('--unity-models',type=Path,help='Complete verified RPG_Lab web release list')
     parser.add_argument('--receipt',type=Path,required=True)
     args = parser.parse_args()

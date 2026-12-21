@@ -180,8 +180,8 @@ test('Uncharted production scope is distinct from role, artwork format and relea
   assert.equal(new Set([...portraits,...full].map(p=>p.id)).size,published.characters.length);
   assert(portraits.every(p=>p.role==='npc'&&p.artwork.bust&&!p.artwork.modeling&&!p.production));
   assert.equal(full.filter(p=>p.role==='npc').length,9);
-  assert.equal(full.filter(p=>!p.production.publicModelUrl).length,9);
-  assert.equal(filterUncharted(published,{track:'full',mode:'3d'}).length,84);
+  assert.equal(full.filter(p=>!p.production.publicModelUrl).length,2);
+  assert.equal(filterUncharted(published,{track:'full',mode:'3d'}).length,91);
   const planned={...portraits[0],productionTrack:'full'};
   assert.deepEqual(filterUncharted({...published,characters:[planned]},{track:'full',role:'npc'}),[planned]);
   const url='https://site.example/?ucTrack=art-only&ucView=3d';
@@ -216,7 +216,7 @@ test('changing production scope keeps role, resets page and prevents false 3D pe
   assert.equal(params.get('ucPage'),null);
   assert.equal(host.querySelectorAll('[data-uc-character]').length,9);
   assert(host.querySelector('[data-uc-character="uc-gildong-00"] [data-track="full"]'));
-  assert.match(host.querySelector('.uc-track-note').textContent,/공개 5명, 미공개 4명/);
+  assert.match(host.querySelector('.uc-track-note').textContent,/공개 9명, 미공개 0명/);
   click('[data-uc-track=""]');
   assert.equal(new URL(d.window.location.href).searchParams.get('ucTrack'),null);
   view.hide();d.window.close();
