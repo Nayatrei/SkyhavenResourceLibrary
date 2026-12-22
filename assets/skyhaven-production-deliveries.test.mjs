@@ -146,3 +146,37 @@ test('the 46 realistic portraits are Uncharted-only and keep the existing card i
   assert.equal(spritePortrait.querySelector('a[download]').href,spritePortrait.querySelector('a[target]').href);
   view.hide();d.window.close();
 });
+
+
+test('Uncharted pack aliases resolve both languages to the same existing character IDs',()=>{
+  const packs=['SteampunkTown','FrontierGuild','HarborTown'];
+  const review=['MysteryMage','Necromancer','GuildPriest','Milo','Pavel'];
+  const factory=robots.items.filter(item=>packs.includes(item.pack)&&!review.includes(item.identityId)).map(item=>{
+    const {sourceHash,name,size}=item.unity.models[0];
+    return {id:'factory:'+item.identityId,identityId:item.identityId,group:item.pack,category:'characters',
+      libraryScope:'remake',factoryFinal:true,productionVersion:'V01',quality:'SQ',
+      variants:[{model:{sourceHash,name,size,extension:'fbx',url:'https://3d.genesisframeworks.com/comfy/api/skyhaven/files/'+sourceHash+'/'+name}}]};
+  });
+  const connected=connectProductionArt({entities:factory},robots);
+  const roster=includeSkyhavenInUncharted(uc,robots,connected.entities);
+  const ids=options=>filterUncharted(roster,options).map(person=>person.id);
+  for(const [mode,counts,total] of [['realisticBust',[20,10,14,12],46],['3d',[24,14,9,12],132]]){
+    assert.equal(ids({mode}).length,total);
+    const steam=ids({mode,unit:'steampunk-town'});
+    const kumana=steam.filter(id=>id.startsWith('uc-kumana-')||id.startsWith('skyhaven-steampunk-steampunk-kumana-'));
+    const cases=[
+      [steam,['steampunk','Steampunk Town','스팀펑크']],
+      [kumana,['kumana','쿠마나']],
+      [ids({mode,unit:'frontier-guild'}),['Frontier Guild','길드']],
+      [ids({mode,unit:'harbor-town'}),['Harbor Town','항구']],
+    ];
+    cases.forEach(([expected,queries],index)=>{
+      assert.equal(expected.length,counts[index]);
+      for(const query of queries)assert.deepEqual(ids({mode,query}),expected,mode+' / '+query);
+    });
+  }
+  assert.deepEqual(ids({mode:'3d',query:'바스티앵 르루'}),['uc-fleet-europe-pirate-man']);
+  assert.deepEqual(ids({mode:'3d',query:'말라카 해적 선장'}),['uc-dk4-naval-018']);
+  assert.equal(ids({mode:'3d',unit:'line-troop'}).length,19);
+  assert.equal(ids({mode:'3d',unit:'line-troop',query:'스팀펑크'}).length,0);
+});

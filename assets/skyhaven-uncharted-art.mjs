@@ -7,6 +7,12 @@ const units=[{id:'line-troop',name:'무명 일반 전투원'},{id:'navy-troop',n
   {id:'pirate-troop',name:'해적 일반 전투원'},{id:'steampunk-town',name:'Steampunk Town'},
   {id:'frontier-guild',name:'Frontier Guild'},{id:'harbor-town',name:'Harbor Town'}];
 const unitPacks={'steampunk-town':'SteampunkTown','frontier-guild':'FrontierGuild','harbor-town':'HarborTown'};
+const searchGroups={
+  steampunk:'steampunk-town','steampunk town':'steampunk-town','스팀펑크':'steampunk-town',
+  kumana:'kumana','쿠마나':'kumana',
+  'frontier guild':'frontier-guild','길드':'frontier-guild',
+  'harbor town':'harbor-town','항구':'harbor-town',
+};
 const matchesUnit=(person,unit)=>!unit||person.unitGrade===unit||
   (Object.hasOwn(unitPacks,unit)?person.skyhaven?.group===unitPacks[unit]:
     person.unitGrade==='line-troop'&&unit===person.role+'-troop');
@@ -115,7 +121,17 @@ export function fleetRoster(catalog,id){
 export function filterUncharted(catalog,{query='',scope='all',leader='',role='',faction='',grade='',track='',mode='both',unit=''}={}){
   const words=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const project=catalog.projectId||'uncharted';
-  return catalog.characters.filter(person=>matchesUnit(person,unit)&&(mode!=='fullbody'||!!person.artwork.fullbody)&&(!track||person.productionTrack===track)&&(mode!=='3d'||publicPreview(person))&&(mode!=='modeling'||!!person.artwork.modeling)&&(mode!=='realisticBust'||!!person.artwork.realisticBust)&&(mode!=='cover'||project!=='uncharted'||!!person.artwork.cover)&&(mode!=='bust'||project!=='uncharted'||!!person.artwork.bust)&&(scope==='all'||scope===project||scope==='remake'&&!catalog.projectId)&&(!leader||inFleet(catalog,person,leader))&&(!role||inRole(catalog,person,role))&&(!faction||person.factionId===faction)&&(!grade||person.reuseReview?.grade===grade)&&words.every(word=>[person.name,person.nameEn,person.sourceName,person.sourceId,person.id,person.actorIndex,person.roleLabel,person.region,person.summary,person.production?.version,person.production?.quality,catalog.factions.find(f=>f.id===person.factionId)?.name].join(' ').toLocaleLowerCase().includes(word)));
+  const phrase=words.join(' ');
+  const searchGroup=project==='uncharted'&&Object.hasOwn(searchGroups,phrase)?searchGroups[phrase]:'';
+  const matchesSearch=person=>{
+    if(searchGroup==='kumana'){
+      return matchesUnit(person,'steampunk-town')&&(person.factionId==='kumana'||
+        person.production?.identityId?.startsWith('Steampunk_Kumana_'));
+    }
+    if(searchGroup)return matchesUnit(person,searchGroup);
+    return words.every(word=>[person.name,person.nameEn,person.sourceName,person.sourceId,person.id,person.actorIndex,person.roleLabel,person.region,person.summary,person.production?.version,person.production?.quality,catalog.factions.find(f=>f.id===person.factionId)?.name].join(' ').toLocaleLowerCase().includes(word));
+  };
+  return catalog.characters.filter(person=>matchesUnit(person,unit)&&(mode!=='fullbody'||!!person.artwork.fullbody)&&(!track||person.productionTrack===track)&&(mode!=='3d'||publicPreview(person))&&(mode!=='modeling'||!!person.artwork.modeling)&&(mode!=='realisticBust'||!!person.artwork.realisticBust)&&(mode!=='cover'||project!=='uncharted'||!!person.artwork.cover)&&(mode!=='bust'||project!=='uncharted'||!!person.artwork.bust)&&(scope==='all'||scope===project||scope==='remake'&&!catalog.projectId)&&(!leader||inFleet(catalog,person,leader))&&(!role||inRole(catalog,person,role))&&(!faction||person.factionId===faction)&&(!grade||person.reuseReview?.grade===grade)&&matchesSearch(person));
 }
 export function createUnchartedArt({host,fetchJSON,isActive,project='uncharted',getURL=()=>location.href,replaceURL=url=>history.replaceState(null,'',url),navigate=hash=>{location.hash=hash;}}){
   const dk=project==='dk4',title=dk?'DK 원화':'Uncharted 원화 · 3D',prefix=dk?'dk':'uc',route='#characters/'+project,api=dk?DK4_API:UNCHARTED_API;

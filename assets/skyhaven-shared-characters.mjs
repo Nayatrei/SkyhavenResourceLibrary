@@ -1,4 +1,4 @@
-import {publicPreview,unchartedMediaURL} from './skyhaven-uncharted-art.mjs?v=20261220-no-companions';
+import {publicPreview,unchartedMediaURL} from './skyhaven-uncharted-art.mjs?v=uncharted-pack-search';
 import {preferredArtModel} from './skyhaven-production-art.mjs?v=shared-roster';
 import {finalLabel} from './skyhaven-factory-finals.mjs';
 import {reviewLabel} from './skyhaven-factory-reviews.mjs';
