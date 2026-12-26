@@ -27,6 +27,7 @@ test('selected PBR stages have no inherited skin, motion, video or FBX claim',()
   assert.ok(rows.every(r=>['05A','05B','05C','05D','05E'].includes(r.aliases[0])));
   for(const row of rows){
     const html=companionReviewHTML(row);assert.ok(html.includes('리그·동작 검수 전'));assert.ok(html.includes('v001'));
+    assert.ok(html.includes(row.variants[0].model.sourceModelHash));assert.notEqual(row.variants[0].model.sourceModelHash,row.variants[0].model.sourceHash);
     assert.ok(!html.includes('선택 FBX SHA'));assert.ok(!html.includes('<video'));
     assert.equal(row.related.filter(f=>f.kind==='texture').length,4);
   }
