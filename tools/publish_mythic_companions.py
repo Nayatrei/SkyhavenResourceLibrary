@@ -1,0 +1,72 @@
+"""Publish the explicitly selected Companions V01/SQ review stages; rerun to update the same IDs."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+
+def read(p):return json.loads(Path(p).read_text(encoding='utf-8-sig'))
+def sha(p):
+    with Path(p).open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def glb_document(p):
+    data=Path(p).read_bytes()
+    if struct.unpack_from('<II',data)!=(0x46546c67,2):raise ValueError('GLB2 required')
+    length=struct.unpack_from('<I',data,12)[0];doc=json.loads(data[20:20+length])
+    if not doc.get('skins') or not doc.get('animations') or not doc.get('meshes'):raise ValueError('Skin and motion must survive web export')
+    if any('uri' in x for key in ('buffers','images') for x in doc.get(key,[])):raise ValueError('External GLB resource')
+    if re.search(r'[A-Za-z]:[\\/]|/Users/|/home/',json.dumps(doc)):raise ValueError('Private path in web GLB')
+    return doc
+
+def publish(handoff,site,scratch,blender):
+    handoff,site,scratch=map(Path,(handoff,site,scratch));scratch.mkdir(parents=True,exist_ok=True)
+    motion=read(handoff/'V01/Manager/Review30-Motion-v002.json')['currentMotion']
+    stage_path=handoff/'V01/Manager/Skyhaven/Stage-Review.json';stages=read(stage_path)
+    members=read(handoff/'V01/Order.json')['members']+read(handoff/'V02/Order.json')['members']
+    if len(members)!=30 or len({m['id'] for m in members})!=30 or not set(motion).issubset({m['code'] for m in members}):raise ValueError('Exact selected 30-pet intake required')
+    # Validate the entire selected intake before exposing a catalog or copying any files.
+    for m in members:
+        s=stages[m['code']];v=motion.get(m['code'])
+        if s['id']!=m['id'] or s['artSha256']!=m['sha256'] or sha(m['pinnedConcept'])!=m['sha256']:raise ValueError('Concept identity/hash changed')
+        if v:
+            if v['key']!=s['key'] or s['fbxSha256']!=v['fbx']['sha256'] or s['videoSha256']!=v['video']['sha256']:raise ValueError('Motion review source changed')
+            for role,f in [('fbx',v['fbx']),('video',v['video']),*v['maps'].items()]:
+                if sha(f['path'])!=f['sha256']:raise ValueError('Source changed: '+m['code']+'/'+role)
+    media=site/'artwork/companions/media';media.mkdir(parents=True,exist_ok=True)
+    def file(path,kind):
+        path=Path(path);digest=sha(path);target=media/(digest+path.suffix.lower())
+        if not target.exists():shutil.copyfile(path,target)
+        if sha(target)!=digest:raise ValueError('Publication copy mismatch')
+        return dict(name=path.name,path=target.relative_to(site).as_posix(),url='/'+target.relative_to(site).as_posix(),sourceHash=digest,kind=kind,extension=path.suffix.lower()[1:],size=target.stat().st_size)
+    entities=[]
+    for m in members:
+        code=m['code'];s=stages[code];v=motion.get(code);concept=file(m['pinnedConcept'],'image');related=[concept];variants=[]
+        if v:
+            request=dict(fbx=v['fbx']['path'],maps={k:f['path'] for k,f in v['maps'].items()},output=str(scratch/(m['id']+'.glb')))
+            stamp=hashlib.sha256(json.dumps([v['fbx']['sha256'],s['maps'],sha(Path(__file__).with_name('export_companion_preview.py'))],sort_keys=True).encode()).hexdigest()
+            receipt=scratch/(m['id']+'.stamp')
+            if not Path(request['output']).exists() or not receipt.exists() or receipt.read_text()!=stamp:
+                req=scratch/'request.json';req.write_text(json.dumps(request),encoding='utf-8')
+                with (scratch/'conversion.log').open('w',encoding='utf-8') as log:
+                    subprocess.run([str(blender),'--background','--factory-startup','--disable-autoexec','--threads','4','--python',str(Path(__file__).with_name('export_companion_preview.py')),'--',str(req)],stdout=log,stderr=subprocess.STDOUT,check=True)
+                receipt.write_text(stamp)
+            doc=glb_document(request['output'])
+            if len(doc['skins'])!=1 or len(doc['skins'][0]['joints'])!=s['bones']:raise ValueError('Selected skin joint count changed: '+code)
+            if {a['name'] for a in doc['animations']}!=set(v['states']):raise ValueError('Selected clip names changed: '+code)
+            model=file(request['output'],'model');model.update(name=m['id']+'.glb',originalSourceHash=v['fbx']['sha256'])
+            related.extend(file(f['path'],'texture') for f in v['maps'].values());related.append(file(v['video']['path'],'video'))
+            variants=[dict(id=m['id']+':V01:SQ',name='V01 SQ · '+v['version'],model=model,textures=[],images=[],rig='Creature',reviewCandidate=True,compatibility=dict(candidate=False,note='동작 검수 중 · 자체 클립 열람 · 게임 적용 및 최종 승인 전'))]
+        summary={k:s[k] for k in ('stage','status','species','version','bindReview','motionReview','observation','states','bones','samples') if k in s}
+        entities.append(dict(id='companion:'+m['id'],sourceCharacterId=m['id'],productionKey=s['key'],name=m['name']+' · '+m['selectedTitle'],category='companions',group='Uncharted Mythic Pets',game='uncharted',libraryScope='uncharted',quality='SQ',productionVersion='V01',status=s['status'],mythicPet=True,reviewCandidate=True,artOnly=not v,variants=variants,cover=concept,related=related,relatedCount=len(related),reviewSummary=summary,aliases=[code,m['species'],m['selectedTitle'],'신화 펫']))
+        print(code,'ready',flush=True)
+    payload=dict(schemaVersion=1,entities=entities,counts=dict(total=30,motion=len(motion)),reviewSourceHash=sha(stage_path))
+    raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
+    (site/'data/mythic-companions.json').write_text(raw,encoding='utf-8',newline='\n')
+    return dict(count=len(entities),motion=len(motion),revision=hashlib.sha256(raw.encode()).hexdigest())
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    for name in ('handoff','site','scratch','blender'):p.add_argument('--'+name,required=True,type=Path)
+    print(json.dumps(publish(**vars(p.parse_args()))))

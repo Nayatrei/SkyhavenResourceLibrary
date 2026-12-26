@@ -1,4 +1,5 @@
 import {loadRegisteredCharacters,registeredFileBlob,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=20261203-static-review';
+import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets1';
 import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
 import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=shared-roster';
@@ -37,6 +38,7 @@ async function connectFactory(data){
   [factoryFinals,factoryReviews,registered]=await Promise.all([loadFactoryFinals(),loadFactoryReviews(),loadRegisteredCharacters()]);
   for(const entity of [...factoryReviews.entities,...factoryFinals.entities,...registered.entities])detailCache.set(entity.id,entity);
   const merged=mergeCharacterSources(data,factoryFinals.entities,registered.entities,factoryReviews.entities);
+  try{const pets=await loadMythicCompanions(),ids=new Set(pets.map(p=>p.id));for(const pet of pets)detailCache.set(pet.id,pet);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...pets];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
   try{
     const [archive,roster]=await Promise.all([art.load(),catalogCache.read(UNCHARTED_API).catch(()=>null)]);
     const shared=roster?sharedSkyhavenCards(roster):[];
@@ -154,7 +156,7 @@ async function choose(id,variantId){
 }
 function detailHeader(){
   const views=[...(!selected.artOnly?[category==='animations'?['motion','애니메이션']:['3d','3D 미리보기']]:[]),
-    ...(selected.factoryFinal?[['captures','모델 앞·뒤']]:[]),['art','원화·초상화'],...(!selected.artOnly?[['dialogue','대사']]:[]),['sources','버전·원본']];
+    ...(selected.factoryFinal?[['captures','모델 앞·뒤']]:[]),['art','원화·초상화'],...(selected.mythicPet?[['review','검수·영상']]:!selected.artOnly?[['dialogue','대사']]:[]),['sources','버전·원본']];
   return `${collectionViews.has(activeView)?`<a class="catalog-roster-back" href="#${category}">← 에셋 목록</a>`:''}<header class="asset-heading"><div><p class="eyebrow">${esc([selected.group,scopeLabel(assetScope(selected)),selected.factoryFinal?finalLabel(selected):selected.factoryReview?reviewLabel(selected):''].filter(Boolean).join(' · '))}</p><h2>${esc(cleanName(selected.name))}</h2>${selected.status?`<p class="compatibility-note">${selected.status==='review_candidate'?'검토 후보 · 사용자 외형 채택 대기':esc(selected.status)}</p>`:''}</div><div class="asset-view-controls">${selected.variants.length>1?`<label>형태<select id="variant-choice">${selected.variants.map(v=>`<option value="${esc(v.id)}" ${variant?.id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>`:''}<label>상세 보기<select id="asset-view-choice">${views.map(([id,name])=>`<option value="${id}" ${tab===id?'selected':''}>${name}</option>`).join('')}</select></label></div></header>`;
 }
 function sceneDetail(){
@@ -194,6 +196,8 @@ async function detail(){
         if(first)await applyMotion(first.motion);
       }
     }catch(error){if(!signal.aborted){content.querySelector('.compatibility-note').textContent=error.message;}}
+  }else if(tab==='review'&&selected.mythicPet){
+    content.innerHTML=companionReviewHTML(selected);
   }else if(tab==='captures'){
     const images=variant?.images||[];
     content.innerHTML=images.length?`<p>실제 납품 FBX 캡처 · ${esc(variant.name)} · 모델과 텍스처 SHA 연결. 모션·Unity·사용자 채택 검증과 별도입니다.</p><div class="art-grid">${images.map(f=>`<figure><a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.url)}" alt="${esc(selected.name)} 실제 모델 ${f.view==='front'?'정면':f.view==='back'?'후면':'상세'}" loading="lazy"></a><figcaption>${f.view==='front'?'정면':f.view==='back'?'후면':'상세'} · ${esc(f.modelHash.slice(0,12))}</figcaption></figure>`).join('')}</div>`:'<p>현재 모델 SHA에 연결된 스크린샷이 없습니다. 원화로 대신 표시하지 않습니다.</p>';
