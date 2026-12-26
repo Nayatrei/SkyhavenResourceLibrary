@@ -20,6 +20,7 @@ def glb_document(p,animated=True):
     if not animated and (doc.get('skins') or doc.get('animations')):raise ValueError('PBR stage must remain static')
     if any('uri' in x for key in ('buffers','images') for x in doc.get(key,[])):raise ValueError('External GLB resource')
     if re.search(r'[A-Za-z]:[\\/]|/Users/|/home/',json.dumps(doc)):raise ValueError('Private path in web GLB')
+    if animated and re.search(r'[a-fA-F0-9]{8}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{12}',json.dumps(doc)):raise ValueError('Generation identifier in motion web GLB')
     return doc
 
 def static_web_copy(path,media):
