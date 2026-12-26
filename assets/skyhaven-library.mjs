@@ -1,5 +1,5 @@
 import {loadRegisteredCharacters,registeredFileBlob,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=20261203-static-review';
-import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets1';
+import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets2';
 import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
 import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=shared-roster';
