@@ -11,19 +11,26 @@ import subprocess
 def read(p):return json.loads(Path(p).read_text(encoding='utf-8-sig'))
 def sha(p):
     with Path(p).open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
-def glb_document(p):
+def glb_document(p,animated=True):
     data=Path(p).read_bytes()
     if struct.unpack_from('<II',data)!=(0x46546c67,2):raise ValueError('GLB2 required')
     length=struct.unpack_from('<I',data,12)[0];doc=json.loads(data[20:20+length])
-    if not doc.get('skins') or not doc.get('animations') or not doc.get('meshes'):raise ValueError('Skin and motion must survive web export')
+    if not doc.get('meshes'):raise ValueError('Mesh required')
+    if animated and (not doc.get('skins') or not doc.get('animations')):raise ValueError('Skin and motion must survive web export')
+    if not animated and (doc.get('skins') or doc.get('animations')):raise ValueError('PBR stage must remain static')
     if any('uri' in x for key in ('buffers','images') for x in doc.get(key,[])):raise ValueError('External GLB resource')
     if re.search(r'[A-Za-z]:[\\/]|/Users/|/home/',json.dumps(doc)):raise ValueError('Private path in web GLB')
     return doc
 
 def publish(handoff,site,scratch,blender):
-    handoff,site,scratch=map(Path,(handoff,site,scratch));scratch.mkdir(parents=True,exist_ok=True)
+    handoff,site,scratch=map(Path,(handoff,site,scratch))
     motion=read(handoff/'V01/Manager/Review30-Motion-v002.json')['currentMotion']
     stage_path=handoff/'V01/Manager/Skyhaven/Stage-Review.json';stages=read(stage_path)
+    pbr_path=stage_path.with_name('Stage-05-PBR.json');pbr=read(pbr_path)['rows'] if pbr_path.exists() else {}
+    if not set(pbr).issubset({'05A','05B','05C','05D','05E'}):raise ValueError('Unapproved PBR identity')
+    stages.update({code:row for code,row in pbr.items() if code not in motion})
+    previous_path=site/'data/mythic-companions.json'
+    previous={e['id']:e for e in read(previous_path)['entities']} if previous_path.exists() else {}
     members=read(handoff/'V01/Order.json')['members']+read(handoff/'V02/Order.json')['members']
     if len(members)!=30 or len({m['id'] for m in members})!=30 or not set(motion).issubset({m['code'] for m in members}):raise ValueError('Exact selected 30-pet intake required')
     # Validate the entire selected intake before exposing a catalog or copying any files.
@@ -34,6 +41,11 @@ def publish(handoff,site,scratch,blender):
             if v['key']!=s['key'] or s['fbxSha256']!=v['fbx']['sha256'] or s['videoSha256']!=v['video']['sha256']:raise ValueError('Motion review source changed')
             for role,f in [('fbx',v['fbx']),('video',v['video']),*v['maps'].items()]:
                 if sha(f['path'])!=f['sha256']:raise ValueError('Source changed: '+m['code']+'/'+role)
+        elif m['code'] in pbr:
+            if s['key']!=f"Companions/{m['id']}/V01/SQ" or s['stage']!='pbr':raise ValueError('PBR production key changed')
+            for f in [s['glb'],*s['maps'].values()]:
+                if sha(f['path'])!=f['sha256']:raise ValueError('PBR source changed')
+            glb_document(s['glb']['path'],animated=False)
     media=site/'artwork/companions/media';media.mkdir(parents=True,exist_ok=True)
     def file(path,kind):
         path=Path(path);digest=sha(path);target=media/(digest+path.suffix.lower())
@@ -47,7 +59,14 @@ def publish(handoff,site,scratch,blender):
             request=dict(fbx=v['fbx']['path'],maps={k:f['path'] for k,f in v['maps'].items()},output=str(scratch/(m['id']+'.glb')))
             stamp=hashlib.sha256(json.dumps([v['fbx']['sha256'],s['maps'],sha(Path(__file__).with_name('export_companion_preview.py'))],sort_keys=True).encode()).hexdigest()
             receipt=scratch/(m['id']+'.stamp')
-            if not Path(request['output']).exists() or not receipt.exists() or receipt.read_text()!=stamp:
+            prior=previous.get('companion:'+m['id'],{});prior_model=(prior.get('variants') or [{}])[0].get('model',{})
+            cached=media/(prior_model.get('sourceHash','')+'.glb')
+            reusable=(prior_model.get('originalSourceHash')==v['fbx']['sha256'] and
+                      {f['sourceHash'] for f in prior.get('related',[]) if f['kind']=='texture'}=={f['sha256'] for f in v['maps'].values()} and
+                      cached.is_file() and sha(cached)==prior_model['sourceHash'])
+            if reusable:request['output']=str(cached)
+            elif not Path(request['output']).exists() or not receipt.exists() or receipt.read_text()!=stamp:
+                scratch.mkdir(parents=True,exist_ok=True)
                 req=scratch/'request.json';req.write_text(json.dumps(request),encoding='utf-8')
                 with (scratch/'conversion.log').open('w',encoding='utf-8') as log:
                     subprocess.run([str(blender),'--background','--factory-startup','--disable-autoexec','--threads','4','--python',str(Path(__file__).with_name('export_companion_preview.py')),'--',str(req)],stdout=log,stderr=subprocess.STDOUT,check=True)
@@ -58,10 +77,13 @@ def publish(handoff,site,scratch,blender):
             model=file(request['output'],'model');model.update(name=m['id']+'.glb',originalSourceHash=v['fbx']['sha256'])
             related.extend(file(f['path'],'texture') for f in v['maps'].values());related.append(file(v['video']['path'],'video'))
             variants=[dict(id=m['id']+':V01:SQ',name='V01 SQ · '+v['version'],model=model,textures=[],images=[],rig='Creature',reviewCandidate=True,compatibility=dict(candidate=False,note='동작 검수 중 · 자체 클립 열람 · 게임 적용 및 최종 승인 전'))]
-        summary={k:s[k] for k in ('stage','status','species','version','bindReview','motionReview','observation','states','bones','samples') if k in s}
-        entities.append(dict(id='companion:'+m['id'],sourceCharacterId=m['id'],productionKey=s['key'],name=m['name']+' · '+m['selectedTitle'],category='companions',group='Uncharted Mythic Pets',game='uncharted',libraryScope='uncharted',quality='SQ',productionVersion='V01',status=s['status'],mythicPet=True,reviewCandidate=True,artOnly=not v,variants=variants,cover=concept,related=related,relatedCount=len(related),reviewSummary=summary,aliases=[code,m['species'],m['selectedTitle'],'신화 펫']))
+        elif code in pbr:
+            model=file(s['glb']['path'],'model');related.extend(file(f['path'],'texture') for f in s['maps'].values())
+            variants=[dict(id=m['id']+':V01:SQ',name='V01 SQ · '+s['modelVersion'],model=model,textures=[],images=[],rig='Static',reviewCandidate=True,compatibility=dict(candidate=False,note=s['status']))]
+        summary={k:s[k] for k in ('stage','status','species','version','modelVersion','bindReview','motionReview','observation','states','bones','samples','triangles') if k in s}
+        entities.append(dict(id='companion:'+m['id'],sourceCharacterId=m['id'],productionKey=s['key'],name=m['name']+' · '+m['selectedTitle'],category='companions',group='Uncharted Mythic Pets',game='uncharted',libraryScope='uncharted',quality='SQ',productionVersion='V01',status=s['status'],mythicPet=True,reviewCandidate=True,artOnly=not variants,variants=variants,cover=concept,related=related,relatedCount=len(related),reviewSummary=summary,aliases=[code,m['species'],m['selectedTitle'],'신화 펫']))
         print(code,'ready',flush=True)
-    payload=dict(schemaVersion=1,entities=entities,counts=dict(total=30,motion=len(motion)),reviewSourceHash=sha(stage_path))
+    payload=dict(schemaVersion=1,entities=entities,counts=dict(total=30,motion=len(motion),static=len(set(pbr)-set(motion))),reviewSourceHash=sha(stage_path),pbrReviewSourceHash=sha(pbr_path) if pbr else None)
     raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
     (site/'data/mythic-companions.json').write_text(raw,encoding='utf-8',newline='\n')
     return dict(count=len(entities),motion=len(motion),revision=hashlib.sha256(raw.encode()).hexdigest())

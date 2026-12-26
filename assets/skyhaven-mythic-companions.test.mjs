@@ -3,20 +3,31 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {companionEntities,companionReviewHTML} from './skyhaven-mythic-companions.mjs';
 const catalog=JSON.parse(await readFile(new URL('../data/mythic-companions.json',import.meta.url)));
-test('selected mythic pets are 30 unique Uncharted creatures, 24 motion reviews and six art-only holds',()=>{
+test('selected mythic pets retain 30 unique identities and their declared stage counts',()=>{
   const rows=companionEntities(catalog);
   assert.equal(rows.length,30);assert.equal(new Set(rows.map(r=>r.productionKey)).size,30);
-  assert.equal(rows.filter(r=>r.variants.length).length,24);
-  assert.deepEqual(rows.filter(r=>r.artOnly).map(r=>r.aliases[0]).sort(),['05A','05B','05C','05D','05E','11D']);
+  assert.equal(rows.filter(r=>r.variants[0]?.rig==='Creature').length,catalog.counts.motion);
+  assert.equal(rows.filter(r=>r.variants[0]?.rig==='Static').length,catalog.counts.static);
+  assert.equal(rows.filter(r=>r.artOnly).length,30-catalog.counts.motion-catalog.counts.static);
   assert.ok(rows.every(r=>!r.factoryFinal&&r.game==='uncharted'));
 });
 test('review details preserve both source and web hashes, bind review, current motion and video',()=>{
-  for(const row of catalog.entities.filter(r=>r.variants.length)){
+  for(const row of catalog.entities.filter(r=>r.variants[0]?.rig==='Creature')){
     const html=companionReviewHTML(row),model=row.variants[0].model;
     assert.ok(html.includes(model.originalSourceHash));assert.ok(html.includes(model.sourceHash));assert.notEqual(model.originalSourceHash,model.sourceHash);
     assert.equal((html.match(/overflow-wrap:anywhere/g)||[]).length,2);assert.ok(html.includes(row.reviewSummary.version));
     assert.ok(html.includes(row.reviewSummary.bindReview));assert.ok(html.includes('controls preload="none"'));
     assert.ok(html.includes(row.related.find(f=>f.kind==='video').url));
+    assert.equal(row.related.filter(f=>f.kind==='texture').length,4);
+  }
+});
+test('selected PBR stages have no inherited skin, motion, video or FBX claim',()=>{
+  const rows=catalog.entities.filter(r=>r.reviewSummary.stage==='pbr');
+  assert.equal(rows.length,catalog.counts.static);
+  assert.ok(rows.every(r=>['05A','05B','05C','05D','05E'].includes(r.aliases[0])));
+  for(const row of rows){
+    const html=companionReviewHTML(row);assert.ok(html.includes('리그·동작 검수 전'));assert.ok(html.includes('v001'));
+    assert.ok(!html.includes('선택 FBX SHA'));assert.ok(!html.includes('<video'));
     assert.equal(row.related.filter(f=>f.kind==='texture').length,4);
   }
 });
