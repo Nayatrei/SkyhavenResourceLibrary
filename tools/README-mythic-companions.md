@@ -3,7 +3,7 @@
 This extends Skyhaven's static publication flow for the explicitly approved thirty Companions V01/SQ identities. It does not use or promote the Factory final feed.
 
 ```powershell
-py -3 -B tools/publish_mythic_companions.py --handoff "K:/codex/Teams/Character/04-records/uncharted-mythic-pets-20261226/Handoff" --site . --scratch "K:/codex/Teams/Data/03-build/skyhaven-mythic-pets-20261226/scratch" --blender "H:/SteamLibrary/steamapps/common/Blender/blender.exe"
+py -3 -B tools/publish_mythic_companions.py --handoff "<approved-handoff>" --site . --scratch "<isolated-build-scratch>" --blender "<blender-executable>"
 npm test
 ```
 

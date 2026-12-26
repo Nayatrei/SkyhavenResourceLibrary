@@ -5,7 +5,7 @@ export function companionEntities(payload){
   for(const e of payload.entities){
     if(!/^companion:uc-pet-[a-z0-9-]+$/.test(e.id)||ids.has(e.id)||e.category!=='companions'||e.game!=='uncharted'||!e.reviewCandidate||e.factoryFinal||e.productionKey!==`Companions/${e.sourceCharacterId}/V01/SQ`)throw Error('펫 제작 키·검토 상태 확인 필요');
     ids.add(e.id);
-    for(const f of [...e.related,...e.variants.map(v=>v.model)])if(!new RegExp(`^/artwork/companions/media/${f.sourceHash}\\.(png|jpg|jpeg|glb|mp4)$`).test(f.url))throw Error('펫 공개 미디어 경로 확인 필요');
+    for(const f of [...e.related,...e.variants.map(v=>v.model)])if(!/^[a-f0-9]{64}$/.test(f.sourceHash)||!new RegExp(`^/artwork/companions/media/${f.sourceHash}\\.(png|jpg|jpeg|glb|mp4)$`).test(f.url))throw Error('펫 공개 미디어 경로 확인 필요');
     if(e.variants.length){motion++;if(e.artOnly||e.variants.length!==1||e.variants[0].rig!=='Creature'||e.reviewSummary.stage!=='motion-review')throw Error('동작 검토 상태 확인 필요');}
     else if(!e.artOnly||e.reviewSummary.stage!=='concept')throw Error('원화 단계 확인 필요');
   }
