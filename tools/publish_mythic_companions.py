@@ -20,7 +20,27 @@ def glb_document(p,animated=True):
     if not animated and (doc.get('skins') or doc.get('animations')):raise ValueError('PBR stage must remain static')
     if any('uri' in x for key in ('buffers','images') for x in doc.get(key,[])):raise ValueError('External GLB resource')
     if re.search(r'[A-Za-z]:[\\/]|/Users/|/home/',json.dumps(doc)):raise ValueError('Private path in web GLB')
+    if animated and re.search(r'[a-fA-F0-9]{8}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{12}',json.dumps(doc)):raise ValueError('Generation identifier in motion web GLB')
     return doc
+
+def static_web_copy(path,media):
+    """Remove optional labels/extras while preserving every binary geometry/texture byte."""
+    raw=Path(path).read_bytes();length=struct.unpack_from('<I',raw,12)[0]
+    doc=glb_document(path,animated=False)
+    def clean(value):
+        if isinstance(value,dict):return {k:clean(v) for k,v in value.items() if k not in {'name','extras'}}
+        if isinstance(value,list):return [clean(v) for v in value]
+        return value
+    doc=clean(doc);doc['asset'].pop('generator',None)
+    text=json.dumps(doc,separators=(',',':')).encode();text+=b' '*((-len(text))%4)
+    if re.search(rb'[a-fA-F0-9]{8}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{12}',text):raise ValueError('Remote identifier remains in web metadata')
+    binary=raw[20+length:]
+    body=struct.pack('<III',0x46546c67,2,20+len(text)+len(binary))+struct.pack('<II',len(text),0x4e4f534a)+text+binary
+    target=media/(hashlib.sha256(body).hexdigest()+'.glb')
+    if not target.exists():target.write_bytes(body)
+    if target.read_bytes()!=body:raise ValueError('Static web copy mismatch')
+    glb_document(target,animated=False)
+    return target
 
 def publish(handoff,site,scratch,blender):
     handoff,site,scratch=map(Path,(handoff,site,scratch))
@@ -78,7 +98,8 @@ def publish(handoff,site,scratch,blender):
             related.extend(file(f['path'],'texture') for f in v['maps'].values());related.append(file(v['video']['path'],'video'))
             variants=[dict(id=m['id']+':V01:SQ',name='V01 SQ · '+v['version'],model=model,textures=[],images=[],rig='Creature',reviewCandidate=True,compatibility=dict(candidate=False,note='동작 검수 중 · 자체 클립 열람 · 게임 적용 및 최종 승인 전'))]
         elif code in pbr:
-            model=file(s['glb']['path'],'model');related.extend(file(f['path'],'texture') for f in s['maps'].values())
+            web=static_web_copy(s['glb']['path'],media)
+            model=file(web,'model');model.update(name=m['id']+'.glb',sourceModelHash=s['glb']['sha256']);related.extend(file(f['path'],'texture') for f in s['maps'].values())
             variants=[dict(id=m['id']+':V01:SQ',name='V01 SQ · '+s['modelVersion'],model=model,textures=[],images=[],rig='Static',reviewCandidate=True,compatibility=dict(candidate=False,note=s['status']))]
         summary={k:s[k] for k in ('stage','status','species','version','modelVersion','bindReview','motionReview','observation','states','bones','samples','triangles') if k in s}
         entities.append(dict(id='companion:'+m['id'],sourceCharacterId=m['id'],productionKey=s['key'],name=m['name']+' · '+m['selectedTitle'],category='companions',group='Uncharted Mythic Pets',game='uncharted',libraryScope='uncharted',quality='SQ',productionVersion='V01',status=s['status'],mythicPet=True,reviewCandidate=True,artOnly=not variants,variants=variants,cover=concept,related=related,relatedCount=len(related),reviewSummary=summary,aliases=[code,m['species'],m['selectedTitle'],'신화 펫']))
