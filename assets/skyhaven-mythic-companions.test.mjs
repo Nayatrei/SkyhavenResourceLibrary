@@ -14,6 +14,7 @@ test('review details preserve both source and web hashes, bind review, current m
   for(const row of catalog.entities.filter(r=>r.variants.length)){
     const html=companionReviewHTML(row),model=row.variants[0].model;
     assert.ok(html.includes(model.originalSourceHash));assert.ok(html.includes(model.sourceHash));assert.notEqual(model.originalSourceHash,model.sourceHash);
+    assert.equal((html.match(/overflow-wrap:anywhere/g)||[]).length,2);assert.ok(html.includes(row.reviewSummary.version));
     assert.ok(html.includes(row.reviewSummary.bindReview));assert.ok(html.includes('controls preload="none"'));
     assert.ok(html.includes(row.related.find(f=>f.kind==='video').url));
     assert.equal(row.related.filter(f=>f.kind==='texture').length,4);
