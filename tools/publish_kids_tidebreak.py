@@ -56,7 +56,9 @@ def publish(source,site,expected_sha):
     def entity(row,cover,related,variants,stages):
         actor=row['id'];return dict(id='kids-tidebreak:'+actor,sourceCharacterId=actor,productionKey='KidsTidebreak/'+actor,name=row['name'],group='Kids Tidebreak · '+row['group'],game='kids-tidebreak',libraryScope='kids-tidebreak',category='characters',kidsTidebreak=True,reviewCandidate=True,artOnly=not variants,status=stages[-1]['label'],cover=cover,related=related,relatedCount=len(related),variants=variants,aliases=[actor,row['role'],row.get('tier',''),row.get('variant',''),row['group'],data['series']],stageReview=stages)
     def variant(actor,version,label,model,animated=False):
-        return dict(id=actor+':'+version,name=label,model=model,textures=[],images=[],rig='Creature' if animated else 'Static',reviewCandidate=True,compatibility=dict(candidate=False,note='제작 단계 검토 공개 · 게임 적용·최종 승인 전'))
+        rig=('unknown' if actor in PEOPLE else 'Creature') if animated else 'Static'
+        note=('인물 자체 동작 · Humanoid 호환성 검수 전 · ' if animated and actor in PEOPLE else '')+'제작 단계 검토 공개 · 게임 적용·최종 승인 전'
+        return dict(id=actor+':'+version,name=label,model=model,textures=[],images=[],rig=rig,reviewCandidate=True,compatibility=dict(candidate=False,note=note))
     for row in people:
         actor=row['id'];sd=file(row['sd'],'image',f"{actor} · SD 원화 · {row['sd']['version']}.png");art=file(row['art'],'image',f"{actor} · 전신 원화 · {row['art']['version']}.png")
         related=[sd,art];variants=[];stages=[dict(label='전신 원화 · '+row['art']['version'],files=[art]),dict(label='SD 원화 · '+row['sd']['version'],files=[sd])]

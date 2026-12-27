@@ -31,6 +31,12 @@ class KidsStageTests(unittest.TestCase):
             with self.assertRaises(ValueError):self.run_publish(data)
         with self.assertRaisesRegex(ValueError,'input hash'):publish(self.source,self.site,'wrong')
         self.assertFalse((self.site/'data/kids-tidebreak.json').exists())
+    def test_future_person_motion_is_not_a_creature_or_unverified_humanoid(self):
+        self.data['people'][0]['deliveries']=[dict(version='V01',quality='SQ',stage='motion',reviewStatus='approved-for-review-publication',glb=self.motion)]
+        self.run_publish();d=json.loads((self.site/'data/kids-tidebreak.json').read_text(encoding='utf-8'))
+        person=d['entities'][0]['variants'][0]
+        self.assertEqual(person['rig'],'unknown');self.assertIn('인물 자체 동작',person['compatibility']['note']);self.assertIn('Humanoid 호환성 검수 전',person['compatibility']['note'])
+        self.assertEqual(d['entities'][-1]['variants'][1]['rig'],'Creature');self.assertEqual(len(d['entities']),22)
     def test_animated_web_copy_keeps_skin_clip_and_binary_without_source_labels(self):
         media=self.root/'web';media.mkdir();original=self.source/'motion.glb';before=original.read_bytes();web=review_web_copy(original,media,True);after=web.read_bytes();n=struct.unpack_from('<I',before,12)[0];m=struct.unpack_from('<I',after,12)[0]
         self.assertEqual(before[20+n:],after[20+m:]);self.assertEqual(before,original.read_bytes());d=glb_document(web)
