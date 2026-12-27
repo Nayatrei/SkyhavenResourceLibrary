@@ -21,13 +21,13 @@ test('19B uses its approved standing concept and each detail exposes exactly one
 });
 
 test('reviewed static stages expose four 4K maps and no motion or game claim;02A uses only the approvedv002',()=>{
- const models=payload.entities.filter(e=>e.variants.length);assert.equal(models.length,20);assert.equal(payload.counts.artOnly,9);
- assert.deepEqual(models.map(e=>e.code),['01A','01B','02A','03D','04A','04B','05C','06A','06B','07A','07D','08A','09B','10A','10D','11A','11D','12A','13D','15A']);
+ const models=payload.entities.filter(e=>e.variants.length);assert.equal(models.length,24);assert.equal(payload.counts.artOnly,5);
+ assert.deepEqual(models.map(e=>e.code),['01A','01B','02A','03D','04A','04B','05C','06A','06B','07A','07D','08A','09B','10A','10D','11A','11D','12A','13D','15A','18D','19A','19B','19D']);
  for(const e of models){const v=e.variants[0];assert.equal(v.rig,'Static');assert.equal(v.compatibility.candidate,false);assert.equal(v.textures.length,4);assert.match(companionReviewHTML(e),/정적 GLB · 동작 없음/);
   for(const f of [v.model,...v.textures]){const bytes=readFileSync(new URL('..'+f.url,import.meta.url));assert.equal(createHash('sha256').update(bytes).digest('hex'),f.sourceHash);assert.equal(bytes.length,f.size);}
  }
  const fixed=payload.entities.find(e=>e.code==='02A');assert.equal(fixed.artOnly,false);assert.equal(fixed.variants[0].sourceRevision,'v002');assert.equal(fixed.variants[0].model.sourceModelHash,'608033c14818593b036ab6bc14e4c19bc870d6b930fbb1407652a9356f8e8dd4');assert.doesNotMatch(JSON.stringify(fixed),/2b27d7698ea02849b6063aa39cf81f51eb8d6ca4381063173e9a6133cf8942ea/);
- assert.match(payload.entities.find(e=>e.code==='01B').reviewSummary.observation,/옆면/);
+ assert.match(payload.entities.find(e=>e.code==='01B').reviewSummary.observation,/옆면/);assert.deepEqual(payload.entities.filter(e=>e.artOnly).map(e=>e.code),['16C','17B','17C','18A','19C']);
 });
 
 test('wrong rig,missing4K map,external GLB and static counts fail closed',()=>{
