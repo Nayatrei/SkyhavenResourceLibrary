@@ -1,4 +1,4 @@
-import {loadFarmCompanions} from './skyhaven-farm-companions.mjs';
+import {loadFarmCompanions} from './skyhaven-farm-companions.mjs?v=farm-static';
 import {loadRegisteredCharacters,registeredFileBlob,reviewFileForLink,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=kids-tidebreak';
 import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets4';
 import {loadGriffinCompanions} from './skyhaven-griffin-companions.mjs';
@@ -37,14 +37,14 @@ let activeView='',routeURL='';
 let data,motions=[],raw,category='',selected,variant,tab='3d',viewer,life,revision=0,packData,limit=70,motionLimit=60,selectedMotion,pendingMotion;
 let environmentView;
 let factoryFinals={entities:[],issues:[],error:null},factoryReviews={entities:[],issues:[],error:null},registered={entities:[],error:null};
-let kidsError='',farmError='';
+let kidsError='',farmError='',farmStatus='Farm Animal Companions · 단계별 제작 자료';
 async function connectFactory(data){
   [factoryFinals,factoryReviews,registered]=await Promise.all([loadFactoryFinals(),loadFactoryReviews(),loadRegisteredCharacters()]);
   for(const entity of [...factoryReviews.entities,...factoryFinals.entities,...registered.entities])detailCache.set(entity.id,entity);
   const merged=mergeCharacterSources(data,factoryFinals.entities,registered.entities,factoryReviews.entities);
   try{const pets=await loadMythicCompanions(),ids=new Set(pets.map(p=>p.id));for(const pet of pets)detailCache.set(pet.id,pet);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...pets];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
   try{const griffins=await loadGriffinCompanions(),ids=new Set(griffins.map(e=>e.id));for(const entity of griffins)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...griffins];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
-  try{const farm=await loadFarmCompanions(),ids=new Set(farm.map(e=>e.id));farmError='';for(const e of farm)detailCache.set(e.id,e);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...farm];}catch(error){farmError=error.message;}
+  try{const farm=await loadFarmCompanions(),ids=new Set(farm.map(e=>e.id));farmError='';farmStatus=`Farm Animal Companions · 채택 원화 ${farm.length}개 · 정적 PBR ${farm.filter(e=>e.variants.length).length}개 · 리그·동작 검수 전`;for(const e of farm)detailCache.set(e.id,e);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...farm];}catch(error){farmError=error.message;}
   try{const kids=await loadKidsTidebreak(),ids=new Set(kids.map(e=>e.id));kidsError='';for(const entity of kids)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...kids];}catch(error){kidsError=error.message;}
   try{
     const [archive,roster]=await Promise.all([art.load(),catalogCache.read(UNCHARTED_API).catch(()=>null)]);
@@ -136,7 +136,7 @@ function cards(){
 }
 function shell(id){
   const title=category==='companions'?'크리처':'캐릭터';
-  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='companions'&&state.scope==='farm-animal-companions'?`<p role="status">${esc(farmError||'Farm Animal Companions · 채택 단독 원화 · 모델 공개 전')}</p>`:''}${category==='characters'?`<p role="status">${esc(state.scope==='kids-tidebreak'?kidsError||'AncientEgypt · 단계별 제작 자료 · 게임 적용·최종 승인 전':finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
+  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='companions'&&state.scope==='farm-animal-companions'?`<p role="status">${esc(farmError||farmStatus)}</p>`:''}${category==='characters'?`<p role="status">${esc(state.scope==='kids-tidebreak'?kidsError||'AncientEgypt · 단계별 제작 자료 · 게임 적용·최종 승인 전':finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
 }
 async function asset(id,{signal}={}){if(!detailCache.has(id))detailCache.set(id,await catalogCache.read(API+'/assets/'+encodeURIComponent(id),{signal}));const entity=detailCache.get(id);if(productionBindings.has(id))entity.unity=productionBindings.get(id);return entity;}
 async function environmentAsset(id){
