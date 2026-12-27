@@ -29,9 +29,28 @@ test('gear filters distinguish staffs and spears while preserving the212 legacy 
   assert.equal(filterArt(archive,{view:'weapons',pack:props.group}).length,22);
   assert.equal(filterArt(archive,{view:'weapons',pack:props.group,type:'staff'}).length,1);
   assert.equal(filterArt(archive,{view:'weapons',pack:props.group,type:'spear'}).length,2);
-  assert.equal(filterArt(archive,{view:'weapons'}).filter(i=>i.pack!==props.group).length,212);
+  assert.equal(filterArt(archive,{view:'weapons'}).filter(i=>![props.group,'UnchartedChronicleStaff'].includes(i.pack)).length,212);
   assert.equal(weaponType(items.find(i=>i.identityId==='Cecilia_CompassStaff')),'staff');
   assert(!filterArt(archive,{view:'characters'}).some(i=>i.pack===props.group));
+});
+
+test('direct Staff candidates expose sixteen real models without claiming UV or bake approval',()=>{
+  const staff=JSON.parse(readFileSync(new URL('../data/uc-staff-models.json',import.meta.url)));
+  const candidates=filterArt(archive,{view:'weapons',pack:staff.group,type:'staff'});
+  assert.equal(candidates.length,16);
+  for(const entity of staff.entities){
+    assert.equal(entity.modelReview.uv,false);
+    assert.equal(entity.modelReview.bake,false);
+    assert.equal(entity.modelReview.bodyFit,false);
+    assert.equal(entity.variants[0].textures.length,0);
+    const model=entity.variants[0].model;
+    const bytes=readFileSync(new URL('..'+model.url,import.meta.url));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),model.sourceHash);
+    const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
+    assert.equal(gltf.meshes.length,1);
+    assert.equal(gltf.images?.length||0,0);
+    assert.equal(gltf.meshes[0].primitives.reduce((sum,p)=>sum+gltf.accessors[p.indices].count/3,0),entity.modelReview.tris);
+  }
 });
 
 test('model captures stay identified as captures and technical approval does not imply a fitted character',()=>{

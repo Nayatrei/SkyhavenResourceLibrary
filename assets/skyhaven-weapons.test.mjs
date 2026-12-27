@@ -7,7 +7,7 @@ import {filterArt,createCharacterArtArchive} from './skyhaven-character-art.mjs'
 import {connectProductionArt} from './skyhaven-production-art.mjs';
 import {commandNavigation} from './skyhaven-command.mjs';
 const published=JSON.parse(readFileSync(new URL('../artwork/catalog.json',import.meta.url)));
-const catalog={...published,items:published.items.filter(item=>item.pack!=='UnchartedChronicleProps')};
+const catalog={...published,items:published.items.filter(item=>!['UnchartedChronicleProps','UnchartedChronicleStaff'].includes(item.pack))};
 
 test('212 weapons preserve designs, ammo and production links without appearing as characters',()=>{
   const weapons=filterArt(catalog,{view:'weapons'}),counts={};
