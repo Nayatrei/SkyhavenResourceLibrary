@@ -25,7 +25,7 @@ class KidsStageTests(unittest.TestCase):
         first=self.run_publish();self.assertEqual(first['revision'],self.run_publish()['revision'])
         self.data['people'][0]['deliveries']=[dict(version='V01',quality='SQ',stage='pbr',reviewStatus='approved-for-review-publication',glb=self.static,maps=[])]
         self.run_publish();d=json.loads((self.site/'data/kids-tidebreak.json').read_text(encoding='utf-8'))
-        self.assertEqual(len(d['entities']),22);self.assertEqual(len(d['entities'][0]['variants']),1);self.assertEqual(len(d['entities'][0]['stageReview']),3);self.assertFalse(d['entities'][0]['artOnly'])
+        self.assertTrue(all(e['group'].startswith('AncientEgypt · ') and 'Kids Tidebreak' in e['aliases'] and 'AncientEgypt' in e['aliases'] for e in d['entities']));self.assertEqual(len(d['entities']),22);self.assertEqual(len(d['entities'][0]['variants']),1);self.assertEqual(len(d['entities'][0]['stageReview']),3);self.assertFalse(d['entities'][0]['artOnly'])
     def test_unreviewed_delivery_wrong_actor_hash_and_path_are_rejected(self):
         for mutate in [lambda d:d['people'].pop(),lambda d:d['people'][0].update(deliveries=[dict(stage='motion',reviewStatus='hold')]),lambda d:d['people'][0]['art'].update(file='../outside.png'),lambda d:d['people'][0]['sd'].update(sha256='different')]:
             data=copy.deepcopy(self.data);mutate(data)

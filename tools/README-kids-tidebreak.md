@@ -1,4 +1,6 @@
-# Kids Tidebreak stage publication
+# AncientEgypt asset pack publication
+
+AncientEgypt is the asset pack display name. The game name Kids Tidebreak, existing scope/KT IDs/production keys and every media/detail URL remain unchanged. The publisher emits AncientEgypt collection labels and retains Kids Tidebreak/KidsTidebreak search aliases; legacy group bookmarks resolve to the corresponding AncientEgypt collection.
 
 Use the existing library cards, stage inspector, variant selector, art grid and embedded animation viewer. The separate game scope opens `?scope=kids-tidebreak#characters`; each card keeps `kids-tidebreak:<source ID>` and `KidsTidebreak/<source ID>` across later stages. The twenty people and two independent units are one approved game collection in the character-resource list. Unit roles remain Horse/Chariot, with static independent previews and a shared drive preview.
 

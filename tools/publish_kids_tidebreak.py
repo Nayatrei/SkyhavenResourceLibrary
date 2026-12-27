@@ -72,7 +72,7 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
     reference=file(motion['reference'],'image','연결 결합도 · V02.png')
     entities=[]
     def entity(row,cover,related,variants,stages):
-        actor=row['id'];return dict(id='kids-tidebreak:'+actor,sourceCharacterId=actor,productionKey='KidsTidebreak/'+actor,name=row['name'],group='Kids Tidebreak · '+row['group'],game='kids-tidebreak',libraryScope='kids-tidebreak',category='characters',kidsTidebreak=True,reviewCandidate=True,artOnly=not variants,status=stages[-1]['label'],cover=cover,related=related,relatedCount=len(related),variants=variants,aliases=[actor,row['role'],row.get('tier',''),row.get('variant',''),row['group'],data['series']],stageReview=stages)
+        actor=row['id'];return dict(id='kids-tidebreak:'+actor,sourceCharacterId=actor,productionKey='KidsTidebreak/'+actor,name=row['name'],group='AncientEgypt · '+row['group'],game='kids-tidebreak',libraryScope='kids-tidebreak',category='characters',kidsTidebreak=True,reviewCandidate=True,artOnly=not variants,status=stages[-1]['label'],cover=cover,related=related,relatedCount=len(related),variants=variants,aliases=[actor,row['role'],row.get('tier',''),row.get('variant',''),row['group'],data['series'],'AncientEgypt','Kids Tidebreak','KidsTidebreak'],stageReview=stages)
     def variant(actor,version,label,model,animated=False):
         rig=('unknown' if actor in PEOPLE else 'Creature') if animated else 'Static'
         note=('인물 자체 동작 · Humanoid 호환성 검수 전 · ' if animated and actor in PEOPLE else '')+'제작 단계 검토 공개 · 게임 적용·최종 승인 전'

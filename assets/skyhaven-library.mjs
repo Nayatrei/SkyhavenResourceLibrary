@@ -1,10 +1,10 @@
 import {loadRegisteredCharacters,registeredFileBlob,reviewFileForLink,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=kids-tidebreak';
 import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets4';
 import {loadGriffinCompanions} from './skyhaven-griffin-companions.mjs';
-import {loadKidsTidebreak,kidsTidebreakReviewHTML} from './skyhaven-kids-tidebreak.mjs';
+import {loadKidsTidebreak,kidsTidebreakReviewHTML} from './skyhaven-kids-tidebreak.mjs?v=ancientegypt';
 import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
-import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=kids-tidebreak';
+import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=ancientegypt';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
 import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=shared-roster';
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
@@ -134,7 +134,7 @@ function cards(){
 }
 function shell(id){
   const title=category==='companions'?'크리처':'캐릭터';
-  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='characters'?`<p role="status">${esc(state.scope==='kids-tidebreak'?kidsError||'Kids Tidebreak · 단계별 제작 자료 · 게임 적용·최종 승인 전':finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
+  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='characters'?`<p role="status">${esc(state.scope==='kids-tidebreak'?kidsError||'AncientEgypt · 단계별 제작 자료 · 게임 적용·최종 승인 전':finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
 }
 async function asset(id,{signal}={}){if(!detailCache.has(id))detailCache.set(id,await catalogCache.read(API+'/assets/'+encodeURIComponent(id),{signal}));const entity=detailCache.get(id);if(productionBindings.has(id))entity.unity=productionBindings.get(id);return entity;}
 async function environmentAsset(id){
@@ -219,7 +219,7 @@ async function detail(){
     for(const file of files){try{const result=await json(file.url,{signal});if(version!==revision)return;const block=document.createElement('section');block.className='dialogue-lines';const labels={greeting:'인사',idle:'일상',offer_help:'도움',warning:'주의',thanks:'감사',farewell:'작별'};block.innerHTML=`<p class="source-note">${result.reviewStatus==='draft'?'대사 초안 · ':''}${esc(result.voice||'')}${result.audioGenerated===false?' · 음성 미생성':''}</p>`+(Array.isArray(result.lines)?result.lines.map(line=>`<article><small>${esc(labels[line.event]||line.event)}</small><p>${esc(line.ko||line.en||line.text||'')}</p><button data-copy="${esc(line.ko||line.en||line.text||'')}">대사 복사</button></article>`).join(''):'<p>대사 형식을 확인하려면 원본 파일을 열어주세요.</p>');$('dialogue-text').append(block);}catch{}}
   }else if(selected.kidsTidebreak){
     const files=[...new Map([...selected.related,...selected.variants.map(v=>v.model)].map(f=>[f.url,f])).values()];
-    content.innerHTML='<p class="source-note">Kids Tidebreak의 공개 제작 단계 자료입니다. 게임 반영·최종 승인은 포함하지 않습니다. 선택 원본과 웹 GLB의 SHA는 단계·검수에서 구분합니다.</p>'+fileRows(files,{review:true});
+    content.innerHTML='<p class="source-note">AncientEgypt의 공개 제작 단계 자료입니다. 게임 반영·최종 승인은 포함하지 않습니다. 선택 원본과 웹 GLB의 SHA는 단계·검수에서 구분합니다.</p>'+fileRows(files,{review:true});
   }else if(selected.sharedPreview){
     content.innerHTML=`<section>${pathRow('공개 GLB SHA',variant.model.sourceHash)}<a href="${esc(variant.model.url)}" download>GLB 열기 ↗</a></section>`;
   }else if(selected.factoryFinal||selected.factoryReview){content.innerHTML=`<p>${esc(selected.factoryReview?reviewLabel(selected):finalLabel(selected))}</p>${selected.variants.map(v=>`<section>${pathRow('모델 SHA',v.model.sourceHash)}<a ${sourceHref(v.model.url,selected.factoryReview)}>${esc(v.model.name)} 다운로드</a><p>${esc(v.compatibility?.note||'현재 파일의 검증 범위 미확인')}</p></section>`).join('')}`;

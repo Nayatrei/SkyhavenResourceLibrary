@@ -1,5 +1,5 @@
 export const humanoidMotion=v=>v?.rig==='Humanoid'||v?.webRig?.humanoid===true;
-export const libraryScopes=[['all','All'],['skyhaven','Skyhaven'],['purchased','Purchased'],['remake','Arcturus'],['uncharted','Uncharted'],['dk4','DK'],['kids-tidebreak','Kids Tidebreak']];
+export const libraryScopes=[['all','All'],['skyhaven','Skyhaven'],['purchased','Purchased'],['remake','Arcturus'],['uncharted','Uncharted'],['dk4','DK'],['kids-tidebreak','AncientEgypt']];
 const legacyScopes={skyhaven:'skyhaven',companion:'skyhaven',legends:'skyhaven',shared:'purchased'};
 const arcturus=/^arcturus(?:[ _-]|$)/i;
 const externalOrigins=/POLYGON 색인|AssetOrigin productId|UnrealToUnity prefab catalog|Dekogon ResourceCatalog/i;
@@ -66,7 +66,7 @@ export function readState(url){
   const u=new URL(url),p=u.searchParams;
   const requested=p.get('scope'),game=p.get('game');
   const scope=libraryScopes.some(([id])=>id===requested)?requested:(Object.hasOwn(legacyScopes,game)?legacyScopes[game]:'all');
-  return {scope,query:p.get('q')||'',group:p.get('group')||'',motionQuery:p.get('motion')||'',motionPack:p.get('pack')||'',motionLabel:p.get('motionCategory')||'',variant:p.get('variant')||''};
+  return {scope,query:p.get('q')||'',group:(p.get('group')||'').replace(/^Kids Tidebreak · /,'AncientEgypt · '),motionQuery:p.get('motion')||'',motionPack:p.get('pack')||'',motionLabel:p.get('motionCategory')||'',variant:p.get('variant')||''};
 }
 export function filterEntities(entities,{scope='all',query='',group=''},category){
   return entities.filter(e=>!e.archivedRobot&&!e.hiddenFromRoster&&e.category===category&&inLibraryScope(e,scope)&&(!group||e.group===group)&&matches([e.name,e.group,e.aliases],query));
