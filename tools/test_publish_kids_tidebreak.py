@@ -1,5 +1,6 @@
 import copy,json,struct,tempfile,unittest
 from pathlib import Path
+from PIL import Image
 from publish_kids_tidebreak import publish,PEOPLE,UNITS
 from publish_mythic_companions import sha,review_web_copy,glb_document
 
@@ -39,11 +40,12 @@ class KidsStageTests(unittest.TestCase):
         self.assertEqual(d['entities'][-1]['variants'][1]['rig'],'Creature');self.assertEqual(len(d['entities']),22)
     def test_named_cumulative_input_preserves_base_and_jpeg_type_extension(self):
         self.run_publish();base=self.source/'Production/Publication/Stage-Input.json';before=base.read_bytes()
-        image=self.source/'sample-normal.jpg';image.write_bytes(b'jpeg-fixture')
+        image=self.source/'sample-normal.jpg';Image.new('RGB',(4096,4096)).save(image)
         self.data['people'][0]['deliveries']=[dict(version='V03',quality='SQ',stage='pbr',reviewStatus='approved-for-review-publication',glb=self.static,maps=[dict(file=image.name,sha256=sha(image),bytes=image.stat().st_size)])]
         result=self.run_publish(input_name='Stage-Input-PBR-01.json');self.assertEqual(base.read_bytes(),before)
         d=json.loads((self.site/'data/kids-tidebreak.json').read_text(encoding='utf-8'));texture=next(f for f in d['entities'][0]['related'] if f['kind']=='texture')
         self.assertEqual(texture['extension'],'jpg');self.assertEqual(texture['mapType'],'Normal');self.assertTrue(texture['name'].endswith('Normal.jpg'));self.assertTrue(texture['url'].endswith('.jpg'))
+        self.assertEqual(texture['dimensions'],[4096,4096]);self.assertTrue(d['entities'][0]['variants'][0]['name'].endswith(' · 4K'))
         self.assertEqual(result['revision'],self.run_publish(input_name='Stage-Input-PBR-01.json')['revision'])
         self.data['people'][0].pop('deliveries')
         with self.assertRaisesRegex(ValueError,'Cumulative'):self.run_publish(input_name='Stage-Input-PBR-01.json')
@@ -54,7 +56,9 @@ class KidsStageTests(unittest.TestCase):
         self.assertEqual(d['animations'][0]['name'],'Animation');self.assertEqual(d['skins'][0]['joints'],[0]);self.assertNotIn('name',d['nodes'][0]);self.assertNotIn('extras',d['nodes'][0])
     def test_uv2k_keeps_same_version_pbr_as_a_separate_static_stage(self):
         pbr=dict(version='V03',quality='SQ',stage='pbr',reviewStatus='approved-for-review-publication',glb=self.static,maps=[])
-        uv=dict(pbr,stage='uv2k',maps=[dict(self.art,mapType=t) for t in ['BaseColor','ORM','Normal']])
+        image=self.source/'uv.png';Image.new('RGB',(2048,2048)).save(image)
+        uv_map=dict(file=image.name,sha256=sha(image),bytes=image.stat().st_size)
+        uv=dict(pbr,stage='uv2k',maps=[dict(uv_map,mapType=t) for t in ['BaseColor','ORM','Normal']])
         self.data['people'][0]['deliveries']=[pbr];self.run_publish()
         self.data['people'][0]['deliveries'].append(uv);self.run_publish(input_name='Stage-Input-UV2K-01.json')
         actor=json.loads((self.site/'data/kids-tidebreak.json').read_text(encoding='utf-8'))['entities'][0]
@@ -63,5 +67,8 @@ class KidsStageTests(unittest.TestCase):
         self.assertEqual([f['mapType'] for f in actor['stageReview'][-1]['files'][1:]],['BaseColor','ORM','Normal'])
         uv['maps'].reverse()
         with self.assertRaisesRegex(ValueError,'UV2K'):self.run_publish(input_name='Stage-Input-UV2K-01.json')
+        uv['maps'].reverse();Image.new('RGB',(1024,1024)).save(image)
+        for f in uv['maps']:f.update(sha256=sha(image),bytes=image.stat().st_size)
+        with self.assertRaisesRegex(ValueError,'2048x2048 PNG'):self.run_publish(input_name='Stage-Input-UV2K-01.json')
 
 if __name__=='__main__':unittest.main()

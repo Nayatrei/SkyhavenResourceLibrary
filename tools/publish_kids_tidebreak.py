@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+from PIL import Image
 from publish_mythic_companions import read,sha,glb_document,review_web_copy
 
 PEOPLE={f'KT-IS-{i:02}' for i in range(1,11)}|{f'KT-EG-{i:02}' for i in (1,2,3,8,9,10,11,12,13,14)}
@@ -32,7 +33,7 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
         if not path.is_relative_to(source) or path.suffix.lower() not in {'.png','.jpg','.jpeg','.glb','.mp4'}:raise ValueError('Unapproved file boundary')
         if not path.is_file() or path.stat().st_size!=f['bytes'] or sha(path)!=f['sha256']:raise ValueError('Selected file changed: '+f['file'])
         return path
-    selected=[]
+    selected=[];map_sizes={}
     for row in people:
         selected.extend([row['sd'],row['art']])
         delivery_ids=set()
@@ -43,7 +44,11 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
             delivery_ids.add(key)
             selected.extend([delivery['glb'],*delivery.get('maps',[])])
             if delivery.get('video'):selected.append(delivery['video'])
-            for f in delivery.get('maps',[]):map_type(f)
+            for f in delivery.get('maps',[]):
+                map_type(f)
+                with Image.open(checked(f)) as image:
+                    map_sizes[f['sha256']]=image.size
+                    if delivery['stage']=='uv2k' and (image.format!='PNG' or image.size!=(2048,2048)):raise ValueError('UV2K requires 2048x2048 PNG maps')
             if delivery['stage']=='uv2k' and [map_type(f) for f in delivery.get('maps',[])]!=['BaseColor','ORM','Normal']:raise ValueError('UV2K requires BaseColor, ORM, Normal maps in order')
             glb_document(checked(delivery['glb']),animated=delivery['stage']=='motion')
         incoming={row['id']+':'+v['version']+':'+v['quality']+':'+v['stage'] for v in row.get('deliveries',[])}
@@ -77,11 +82,15 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
         related=[sd,art];variants=[];stages=[dict(label='전신 원화 · '+row['art']['version'],files=[art]),dict(label='SD 원화 · '+row['sd']['version'],files=[sd])]
         for delivery in row.get('deliveries',[]):
             key=delivery['version']+':'+delivery['quality']+':'+delivery['stage'];label=STAGES[delivery['stage']]+' · '+delivery['version']+' '+delivery['quality'];model=file(delivery['glb'],'model',actor+' · '+key+'.glb',delivery['stage']=='motion')
+            sizes={map_sizes[f['sha256']] for f in delivery.get('maps',[])}
+            if delivery['stage']=='pbr' and len(sizes)==1:
+                width,height=next(iter(sizes))
+                if width==height and width in (2048,4096):label+=' · '+str(width//1024)+'K'
             if any(v['id']==actor+':'+key for v in variants):raise ValueError('Duplicate delivery stage')
             textures=[]
             for f in delivery.get('maps',[]):
                 role=map_type(f)
-                texture=file(f,'texture',actor+' · '+role+Path(f['file']).suffix);texture['mapType']=role;textures.append(texture)
+                texture=file(f,'texture',actor+' · '+role+Path(f['file']).suffix);texture['mapType']=role;texture['dimensions']=list(map_sizes[f['sha256']]);textures.append(texture)
             files=[model,*textures]
             if delivery.get('video'):files.append(file(delivery['video'],'video',actor+' · '+key+'.mp4'))
             variants.insert(0,variant(actor,key,label,model,delivery['stage']=='motion'));related.extend(files[1:]);stages.append(dict(label=label,variantId=actor+':'+key,files=files,note=delivery.get('note','')))
