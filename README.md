@@ -6,6 +6,11 @@
 
 - **Uncharted 원화**는 캐릭터 메뉴에서 열며, 인물별 Cover Art와 Bust를 함께 또는 각각 봅니다. 주인공 선단·인물 분류·세력을 독립적으로 저장합니다. 추가 등록과 게시 방법은 [Uncharted 원화 운영 안내](uncharted-art.md)를 따릅니다.
 
+- **Uncharted 그리핀** 순풍·붉은돛은 [동료](https://skyhaven.genesisframeworks.com/?scope=uncharted&group=Uncharted%20Griffins#companions)에서 채택 원화 V05와 제작 V01/SQ를 엽니다. 각 GLB에 자체46클립이 있고 기존 뷰어의 Animation clip에서 선택합니다. 검수·영상 탭은 제작 검수와 관찰을 표시하며 Unity·게임 최종 승인과 구분합니다. 기존 신화 동료30개와11D 보류는 유지합니다.
+
+그리핀 자동 게시: `python tools/publish_griffin_companions.py --handoff <V05 인계 폴더> --site . --scratch <별도 빌드 폴더> --blender <Blender 실행 파일> --readback-sha <검수 JSON SHA256> --delivery-sha <납품 JSON SHA256>`.
+기존 변환 작업자를 순차4스레드로 실행하며 정확한 두 ID·채택 원화·FBX·맵·검수 해시, 바인드 QA,46클립·본·삼각형 수를 검사합니다. 같은 키로 재실행하면 검사된 캐시를 사용합니다. 공개물은 자체 리소스 내장 GLB·선정 원화·4K 맵·검수 영상만이며 원본 FBX/BLEND나 내부 경로는 게시하지 않습니다. 검수 캡처는 PNG의 픽셀·색상 청크를 보존하고 렌더러 텍스트·EXIF만 제거하며 원본/웹 해시를 구분합니다. 붉은돛의 원본 삼각화 UV 미세면20개 관찰은 해당 원본 해시에 한해 검수 탭에 보존합니다.
+
 - Character Art Archive 이미지는 `artwork/`에 복사해 원본 서비스 없이 표시합니다. 저장 폴더와 게시 방법은 [원화 운영 안내](character-art.md)를 따릅니다.
 - 다른 이미지·모델·모션은 기존 원본 연결 방식을 유지합니다.
 - data/는 자동 생성된 JSON 목록 전용입니다. 개인 경로와 자격 증명을 넣지 않습니다.
