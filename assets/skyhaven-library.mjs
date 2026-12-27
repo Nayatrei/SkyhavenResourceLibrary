@@ -35,12 +35,13 @@ let activeView='',routeURL='';
 let data,motions=[],raw,category='',selected,variant,tab='3d',viewer,life,revision=0,packData,limit=70,motionLimit=60,selectedMotion,pendingMotion;
 let environmentView;
 let factoryFinals={entities:[],issues:[],error:null},factoryReviews={entities:[],issues:[],error:null},registered={entities:[],error:null};
+let kidsError='';
 async function connectFactory(data){
   [factoryFinals,factoryReviews,registered]=await Promise.all([loadFactoryFinals(),loadFactoryReviews(),loadRegisteredCharacters()]);
   for(const entity of [...factoryReviews.entities,...factoryFinals.entities,...registered.entities])detailCache.set(entity.id,entity);
   const merged=mergeCharacterSources(data,factoryFinals.entities,registered.entities,factoryReviews.entities);
   try{const pets=await loadMythicCompanions(),ids=new Set(pets.map(p=>p.id));for(const pet of pets)detailCache.set(pet.id,pet);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...pets];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
-  try{const kids=await loadKidsTidebreak(),ids=new Set(kids.map(e=>e.id));for(const entity of kids)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...kids];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
+  try{const kids=await loadKidsTidebreak(),ids=new Set(kids.map(e=>e.id));kidsError='';for(const entity of kids)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...kids];}catch(error){kidsError=error.message;}
   try{
     const [archive,roster]=await Promise.all([art.load(),catalogCache.read(UNCHARTED_API).catch(()=>null)]);
     const shared=roster?sharedSkyhavenCards(roster):[];
@@ -131,7 +132,7 @@ function cards(){
 }
 function shell(id){
   const title=category==='companions'?'크리처':'캐릭터';
-  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='characters'?`<p role="status">${esc(finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
+  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='characters'?`<p role="status">${esc(state.scope==='kids-tidebreak'?kidsError||'Kids Tidebreak · 단계별 제작 자료 · 게임 적용·최종 승인 전':finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
 }
 async function asset(id,{signal}={}){if(!detailCache.has(id))detailCache.set(id,await catalogCache.read(API+'/assets/'+encodeURIComponent(id),{signal}));const entity=detailCache.get(id);if(productionBindings.has(id))entity.unity=productionBindings.get(id);return entity;}
 async function environmentAsset(id){
@@ -180,9 +181,9 @@ async function detail(){
     motionBrowser($('inline-motions'));
     if(!variant.factoryFinal&&!variant.reviewCandidate&&!selected.sharedPreview&&!sourceAvailable()){$('library-viewer').innerHTML=offlineNotice;return;}
     try{
-      const {createViewer}=await import('./skyhaven-viewer.mjs?v=fbx-root-sentinel');if(signal.aborted)return;
+      const {createViewer}=await import('./skyhaven-viewer.mjs?v=kids-root-follow');if(signal.aborted)return;
       const folder={id:'entity',name:selected.name,files:[variant.model,...variant.textures,...(humanoidMotion(variant)?motions:[])]};
-      const handle=await createViewer({host:$('library-viewer'),file:variant.model,folder,folders:[folder],signal,assignMotions:variant.factoryFinal||variant.factoryReview&&variant.rig!=='Static'||humanoidMotion(variant)});
+      const handle=await createViewer({host:$('library-viewer'),file:variant.model,folder,folders:[folder],signal,assignMotions:variant.factoryFinal||variant.factoryReview&&variant.rig!=='Static'||humanoidMotion(variant),followRoot:!!selected.kidsTidebreak&&variant.previewCamera==='follow-root'});
       if(signal.aborted){handle();return;}viewer=handle;
       if(variant.factoryFinal||variant.factoryReview)variant.webRig=viewer.getMotionRig();
       variant.embeddedClips=viewer.getEmbeddedClips();if(variant.factoryFinal||variant.factoryReview||variant.embeddedClips.length)motionBrowser($('inline-motions'));
@@ -214,6 +215,9 @@ async function detail(){
     const files=selected.related.filter(f=>/Dialogue\/.*\.json$/i.test(f.path));content.innerHTML=fileRows(selected.related.filter(f=>/Dialogue\//i.test(f.path)))+'<div id="dialogue-text"></div>';
     if(!sourceAvailable()){$('dialogue-text').innerHTML=offlineNotice;return;}
     for(const file of files){try{const result=await json(file.url,{signal});if(version!==revision)return;const block=document.createElement('section');block.className='dialogue-lines';const labels={greeting:'인사',idle:'일상',offer_help:'도움',warning:'주의',thanks:'감사',farewell:'작별'};block.innerHTML=`<p class="source-note">${result.reviewStatus==='draft'?'대사 초안 · ':''}${esc(result.voice||'')}${result.audioGenerated===false?' · 음성 미생성':''}</p>`+(Array.isArray(result.lines)?result.lines.map(line=>`<article><small>${esc(labels[line.event]||line.event)}</small><p>${esc(line.ko||line.en||line.text||'')}</p><button data-copy="${esc(line.ko||line.en||line.text||'')}">대사 복사</button></article>`).join(''):'<p>대사 형식을 확인하려면 원본 파일을 열어주세요.</p>');$('dialogue-text').append(block);}catch{}}
+  }else if(selected.kidsTidebreak){
+    const files=[...new Map([...selected.related,...selected.variants.map(v=>v.model)].map(f=>[f.url,f])).values()];
+    content.innerHTML='<p class="source-note">Kids Tidebreak의 공개 제작 단계 자료입니다. 게임 반영·최종 승인은 포함하지 않습니다. 선택 원본과 웹 GLB의 SHA는 단계·검수에서 구분합니다.</p>'+fileRows(files,{review:true});
   }else if(selected.sharedPreview){
     content.innerHTML=`<section>${pathRow('공개 GLB SHA',variant.model.sourceHash)}<a href="${esc(variant.model.url)}" download>GLB 열기 ↗</a></section>`;
   }else if(selected.factoryFinal||selected.factoryReview){content.innerHTML=`<p>${esc(selected.factoryReview?reviewLabel(selected):finalLabel(selected))}</p>${selected.variants.map(v=>`<section>${pathRow('모델 SHA',v.model.sourceHash)}<a ${sourceHref(v.model.url,selected.factoryReview)}>${esc(v.model.name)} 다운로드</a><p>${esc(v.compatibility?.note||'현재 파일의 검증 범위 미확인')}</p></section>`).join('')}`;
@@ -519,7 +523,7 @@ document.addEventListener('click',event=>{
   if(el.dataset.item)packItem(el.dataset.item);
   if(el.dataset.copy)void copy(el.dataset.copy);
   if(el.dataset.assetView){tab=el.dataset.assetView;void detail();}
-  if(el.dataset.assetVariant){tab='3d';void choose(selected.id,el.dataset.assetVariant);}
+  if(el.dataset.assetVariant){const actor=selected.id,id=el.dataset.assetVariant;tab='3d';void choose(actor,id).then(()=>{if(selected?.id===actor&&variant?.id===id)$('library-viewer')?.scrollIntoView({block:'center',behavior:'auto'});});}
     if(el.dataset.motion){const motion=motions.find(m=>m.id===el.dataset.motion);if(motion)void applyMotion(motion);}
     if(el.hasAttribute('data-embedded'))void viewer?.playEmbedded(Number(el.dataset.embedded));
   if(el.hasAttribute('data-motion-query')){state.motionQuery=el.dataset.motionQuery;motionLimit=60;saveState();motionBrowser($('inline-motions'));}

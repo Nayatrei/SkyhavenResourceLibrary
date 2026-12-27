@@ -26,6 +26,7 @@ test('both unit cards share exact drivev002 while retaining independent models a
   assert.notEqual(units[0].variants[0].model.url,units[1].variants[0].model.url);
   for(const e of units){
     assert.equal(e.variants[0].rig,'Static');assert.equal(e.variants[1].rig,'Creature');
+    assert.equal(e.variants[0].previewCamera,undefined);assert.equal(e.variants[1].previewCamera,'follow-root');
     const d=new JSDOM(kidsTidebreakReviewHTML(e));const doc=d.window.document;
     assert.equal(doc.querySelectorAll('ol li').length,7);assert.equal(doc.querySelectorAll('video').length,1);
     assert.equal(doc.querySelectorAll('[data-asset-variant]').length,2);
