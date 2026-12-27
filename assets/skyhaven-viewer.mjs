@@ -8,11 +8,12 @@ import { retargetClips, boneRole, inspectMotionRig } from './skyhaven-retarget.m
 import { loadingMarkup, startLoading, paintLoading } from './skyhaven-loading.mjs?v=20261202-background';
 import { previewMaterial, textureMaterial, lambertMaterial } from './skyhaven-materials.mjs';
 import { sourceBuffer } from './skyhaven-buffer-cache.mjs?v=20261022-library-v6';
+import {followRootCamera} from './skyhaven-camera-follow.mjs';
 
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const normalizeBone = name => name.replace(/^mixamorig[:_]?/i, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 
-export async function createViewer({ host, file, folder, folders, signal, character, assignMotions=false }) {
+export async function createViewer({ host, file, folder, folders, signal, character, assignMotions=false, followRoot=false }) {
   const life = new AbortController();
   signal?.addEventListener('abort', () => life.abort(), {once:true});
   if (signal?.aborted) life.abort();
@@ -105,6 +106,9 @@ export async function createViewer({ host, file, folder, folders, signal, charac
   let boneCount=0,meshCount=0,missingTextures=0,sourceVersion=0;
   let disposed=false;
   let frontDirection=new THREE.Vector3(0,0,1);
+  if(followRoot)frontDirection.set(1,0,1).normalize();
+  let followAnchor=null;
+  const followPrevious=new THREE.Vector3(),followCurrent=new THREE.Vector3(),followLocalCenter=new THREE.Vector3();
   let bindPose=[];
   const originalMaterials = new Map();
   const viewMaterials = new Set();
@@ -186,10 +190,11 @@ export async function createViewer({ host, file, folder, folders, signal, charac
     if(box.isEmpty())wrapper.traverse(node=>{if(node.isBone)box.expandByPoint(node.getWorldPosition(new THREE.Vector3()));});
     if(box.isEmpty())box.set(new THREE.Vector3(-1,0,-1),new THREE.Vector3(1,2.6,1));
     const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
-    const distance=Math.max(size.x/Math.max(camera.aspect,.25),size.y,size.z,1)/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)))*1.35;
+    const distance=Math.max(size.x/Math.max(camera.aspect,.25),size.y,size.z,1)/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)))*(followRoot?1.65:1.35);
     camera.position.copy(center).add(frontDirection.clone().applyAxisAngle(new THREE.Vector3(0,1,0),.28).multiplyScalar(distance)).add(new THREE.Vector3(0,distance*.12,0));
     camera.near=Math.max(distance/1000,.001);camera.far=Math.max(distance*100,100);
     camera.updateProjectionMatrix();controls.target.copy(center);controls.update();controls.saveState();
+    if(followAnchor){followAnchor.worldToLocal(followLocalCenter.copy(center));followPrevious.copy(center);}
   }
   function setPlaying(value) {
     playing=!!value&&!!activeAction;
@@ -311,6 +316,7 @@ export async function createViewer({ host, file, folder, folders, signal, charac
     if(life.signal.aborted)return;
     const delta=Math.min((now-lastFrame)/1000,.1);lastFrame=now;
     if(mixer&&playing)mixer.update(delta*Number($('viewer-speed').value));
+    if(followAnchor)followRootCamera(camera,controls.target,followPrevious,followAnchor.localToWorld(followCurrent.copy(followLocalCenter)));
     controls.update(delta);renderer.render(scene,camera);
     if(now-lastTimeUpdate>80){updateTime();lastTimeUpdate=now;}
     frameRequest=requestAnimationFrame(animate);
@@ -419,6 +425,7 @@ export async function createViewer({ host, file, folder, folders, signal, charac
     const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
     const scale=2.6/Math.max(size.x,size.y,size.z,.01);
     wrapper=new THREE.Group();wrapper.scale.setScalar(scale);wrapper.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);wrapper.add(model);scene.add(wrapper);wrapper.updateMatrixWorld(true);
+    if(followRoot){model.traverse(node=>{if(!followAnchor&&node.isSkinnedMesh)followAnchor=node.skeleton.bones[0];});if(followAnchor)host.dataset.cameraFollow='root';}
     if(boneCount){skeleton=new THREE.SkeletonHelper(model);skeleton.material.color.set('#ffc2cf');skeleton.material.vertexColors=false;skeleton.material.depthTest=false;skeleton.material.transparent=true;skeleton.material.opacity=.95;skeleton.visible=meshCount===0;scene.add(skeleton);$('viewer-skeleton').setAttribute('aria-pressed',String(skeleton.visible));}
     $('viewer-skeleton').disabled=!boneCount;
     bindPose=[];model.traverse(node=>bindPose.push([node,node.position.clone(),node.quaternion.clone(),node.scale.clone()]));

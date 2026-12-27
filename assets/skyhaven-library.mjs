@@ -35,12 +35,13 @@ let activeView='',routeURL='';
 let data,motions=[],raw,category='',selected,variant,tab='3d',viewer,life,revision=0,packData,limit=70,motionLimit=60,selectedMotion,pendingMotion;
 let environmentView;
 let factoryFinals={entities:[],issues:[],error:null},factoryReviews={entities:[],issues:[],error:null},registered={entities:[],error:null};
+let kidsError='';
 async function connectFactory(data){
   [factoryFinals,factoryReviews,registered]=await Promise.all([loadFactoryFinals(),loadFactoryReviews(),loadRegisteredCharacters()]);
   for(const entity of [...factoryReviews.entities,...factoryFinals.entities,...registered.entities])detailCache.set(entity.id,entity);
   const merged=mergeCharacterSources(data,factoryFinals.entities,registered.entities,factoryReviews.entities);
   try{const pets=await loadMythicCompanions(),ids=new Set(pets.map(p=>p.id));for(const pet of pets)detailCache.set(pet.id,pet);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...pets];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
-  try{const kids=await loadKidsTidebreak(),ids=new Set(kids.map(e=>e.id));for(const entity of kids)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...kids];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
+  try{const kids=await loadKidsTidebreak(),ids=new Set(kids.map(e=>e.id));kidsError='';for(const entity of kids)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...kids];}catch(error){kidsError=error.message;}
   try{
     const [archive,roster]=await Promise.all([art.load(),catalogCache.read(UNCHARTED_API).catch(()=>null)]);
     const shared=roster?sharedSkyhavenCards(roster):[];
@@ -131,7 +132,7 @@ function cards(){
 }
 function shell(id){
   const title=category==='companions'?'크리처':'캐릭터';
-  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='characters'?`<p role="status">${esc(finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
+  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='characters'?`<p role="status">${esc(state.scope==='kids-tidebreak'?kidsError||'Kids Tidebreak · 단계별 제작 자료 · 게임 적용·최종 승인 전':finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
 }
 async function asset(id,{signal}={}){if(!detailCache.has(id))detailCache.set(id,await catalogCache.read(API+'/assets/'+encodeURIComponent(id),{signal}));const entity=detailCache.get(id);if(productionBindings.has(id))entity.unity=productionBindings.get(id);return entity;}
 async function environmentAsset(id){
@@ -180,9 +181,9 @@ async function detail(){
     motionBrowser($('inline-motions'));
     if(!variant.factoryFinal&&!variant.reviewCandidate&&!selected.sharedPreview&&!sourceAvailable()){$('library-viewer').innerHTML=offlineNotice;return;}
     try{
-      const {createViewer}=await import('./skyhaven-viewer.mjs?v=fbx-root-sentinel');if(signal.aborted)return;
+      const {createViewer}=await import('./skyhaven-viewer.mjs?v=kids-root-follow');if(signal.aborted)return;
       const folder={id:'entity',name:selected.name,files:[variant.model,...variant.textures,...(humanoidMotion(variant)?motions:[])]};
-      const handle=await createViewer({host:$('library-viewer'),file:variant.model,folder,folders:[folder],signal,assignMotions:variant.factoryFinal||variant.factoryReview&&variant.rig!=='Static'||humanoidMotion(variant)});
+      const handle=await createViewer({host:$('library-viewer'),file:variant.model,folder,folders:[folder],signal,assignMotions:variant.factoryFinal||variant.factoryReview&&variant.rig!=='Static'||humanoidMotion(variant),followRoot:!!selected.kidsTidebreak&&variant.previewCamera==='follow-root'});
       if(signal.aborted){handle();return;}viewer=handle;
       if(variant.factoryFinal||variant.factoryReview)variant.webRig=viewer.getMotionRig();
       variant.embeddedClips=viewer.getEmbeddedClips();if(variant.factoryFinal||variant.factoryReview||variant.embeddedClips.length)motionBrowser($('inline-motions'));
@@ -519,7 +520,7 @@ document.addEventListener('click',event=>{
   if(el.dataset.item)packItem(el.dataset.item);
   if(el.dataset.copy)void copy(el.dataset.copy);
   if(el.dataset.assetView){tab=el.dataset.assetView;void detail();}
-  if(el.dataset.assetVariant){tab='3d';void choose(selected.id,el.dataset.assetVariant);}
+  if(el.dataset.assetVariant){const actor=selected.id,id=el.dataset.assetVariant;tab='3d';void choose(actor,id).then(()=>{if(selected?.id===actor&&variant?.id===id)$('library-viewer')?.scrollIntoView({block:'center',behavior:'auto'});});}
     if(el.dataset.motion){const motion=motions.find(m=>m.id===el.dataset.motion);if(motion)void applyMotion(motion);}
     if(el.hasAttribute('data-embedded'))void viewer?.playEmbedded(Number(el.dataset.embedded));
   if(el.hasAttribute('data-motion-query')){state.motionQuery=el.dataset.motionQuery;motionLimit=60;saveState();motionBrowser($('inline-motions'));}

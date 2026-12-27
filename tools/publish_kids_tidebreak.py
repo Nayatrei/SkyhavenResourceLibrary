@@ -70,6 +70,7 @@ def publish(source,site,expected_sha):
     for row in units:
         actor=row['id'];art=file(row['art'],'image',actor+' · 원화.png');model=file(row['glb'],'model',actor+' · 독립 모델.glb');maps=[file(f,'texture',actor+' · 맵 '+str(i+1)+'.png') for i,f in enumerate(row['maps'])]
         variants=[variant(actor,'independent','독립 모델',model),variant(actor,'drive-v002','연결 주행 · v002',drive,True)]
+        variants[1]['previewCamera']='follow-root'
         stages=[dict(label='원화 · '+row['art']['version'],files=[art]),dict(label='독립 모델',variantId=variants[0]['id'],files=[model,*maps]),dict(label='연결 주행 · v002',variantId=variants[1]['id'],files=[reference,drive,video],steps=motion['steps'],note=motion['note'],seconds=motion['seconds'])]
         entities.append(entity(row,art,[art,*maps,reference,video],variants,stages))
     payload=dict(schemaVersion=1,scope='kids-tidebreak',reviewId=data['reviewId'],sourceInputHash=expected_sha,entities=entities,counts=dict(total=22,people=20,units=2))
