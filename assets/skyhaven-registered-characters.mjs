@@ -20,6 +20,11 @@ export function registeredCharacters(payload){
   return payload.entities;
 }
 
+export function reviewFileForLink(entity,href,base=globalThis.location?.href){
+  if(!entity?.reviewCandidate)return;
+  const target=new URL(href,base).href;
+  return [...entity.related,...entity.variants.flatMap(v=>[v.model,...v.textures])].find(f=>new URL(f.url,base).href===target);
+}
 export async function registeredFileBlob(file,{fetcher=globalThis.fetch,signal}={}){
   const hash=Uint8Array.from(file.sourceHash.match(/../g),byte=>parseInt(byte,16));
   const response=await fetcher(file.url,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',

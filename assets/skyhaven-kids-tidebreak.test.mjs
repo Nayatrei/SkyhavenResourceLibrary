@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {JSDOM} from 'jsdom';
 import {kidsTidebreakEntities,kidsTidebreakReviewHTML} from './skyhaven-kids-tidebreak.mjs';
 import {libraryScopes,readState,filterEntities,assetScope} from './skyhaven-library-state.mjs';
+import {reviewFileForLink} from './skyhaven-registered-characters.mjs';
 const payload=JSON.parse(readFileSync(new URL('../data/kids-tidebreak.json',import.meta.url),'utf8'));
 
 test('Kids Tidebreak is a separate game scope with20 people and2 independent unit cards',()=>{
@@ -40,4 +41,12 @@ test('all50 content addressed files exist and match SHA without local paths or f
 });
 test('wrong scope, duplicate identity, private media and final promotion cannot enter the game',()=>{
   for(const mutate of [p=>p.entities[0].game='skyhaven',p=>p.entities[1]=p.entities[0],p=>p.entities[0].related[0].url='file:///K:/private.png',p=>p.entities[0].factoryFinal=true]){const copy=structuredClone(payload);mutate(copy);assert.throws(()=>kidsTidebreakEntities(copy));}
+});
+test('same-origin art downloads resolve relative media while retaining protected absolute links',()=>{
+  const entity=payload.entities[0],base='https://skyhaven.genesisframeworks.com/?scope=kids-tidebreak#characters';
+  assert.equal(reviewFileForLink(entity,new URL(entity.cover.url,base).href,base),entity.related[0]);
+  const protectedFile={url:'https://3d.genesisframeworks.com/comfy/api/skyhaven/review-files/test/model.glb'};
+  assert.equal(reviewFileForLink({reviewCandidate:true,related:[protectedFile],variants:[]},protectedFile.url,base),protectedFile);
+  assert.equal(reviewFileForLink(entity,'https://example.test/other.png',base),undefined);
+  assert.equal(reviewFileForLink({...entity,reviewCandidate:false},new URL(entity.cover.url,base).href,base),undefined);
 });

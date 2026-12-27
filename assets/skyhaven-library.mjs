@@ -1,4 +1,4 @@
-import {loadRegisteredCharacters,registeredFileBlob,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=20261203-static-review';
+import {loadRegisteredCharacters,registeredFileBlob,reviewFileForLink,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=kids-tidebreak';
 import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets4';
 import {loadKidsTidebreak,kidsTidebreakReviewHTML} from './skyhaven-kids-tidebreak.mjs';
 import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
@@ -551,7 +551,7 @@ document.addEventListener('click',async event=>{
   if(link){
     event.preventDefault();
     if(link.getAttribute('aria-busy')==='true')return;
-    const file=selected?.reviewCandidate&&[...selected.related,...selected.variants.flatMap(v=>[v.model,...v.textures])].find(f=>f.url===link.href);
+    const file=reviewFileForLink(selected,link.href);
     if(!file)return;
     link.setAttribute('aria-busy','true');const signal=life?.signal;
     try{
