@@ -46,7 +46,7 @@ def selected_motion_overlay(stage_file,matrix_file,allowed_codes=None):
     """Resolve a complete authorized group from its verified delivery."""
     stages=read(stage_file);models=read(matrix_file)['models']
     groups=[{'05A','05B','05C','05D','05E'}]
-    if allowed_codes:groups.append(set(allowed_codes))
+    if allowed_codes:groups.extend([set(allowed_codes),set(allowed_codes)|groups[0]])
     if set(stages)!=set(models) or set(stages) not in groups:raise ValueError('Exact five or baseline motion identities required')
     motion={}
     for code,s in stages.items():

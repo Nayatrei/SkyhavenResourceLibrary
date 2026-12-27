@@ -36,7 +36,7 @@ test('approved 05A-E combat motion retains legacy clips and adds four while 11D 
   const rows=catalog.entities.filter(r=>['05A','05B','05C','05D','05E'].includes(r.aliases[0]));
   assert.equal(rows.length,5);
   for(const row of rows){
-    assert.equal(row.reviewSummary.stage,'motion-review');assert.equal(row.reviewSummary.version,'v002');
+    assert.equal(row.reviewSummary.stage,'motion-review');assert.equal(row.reviewSummary.version,'v004');
     assert.deepEqual(new Set(row.reviewSummary.states),new Set(['Idle','Walk','Run','Turn_L','Turn_R','Hit','Interact','Attack','Stomp','HitHeavy','Gallop']));
     assert.equal(row.variants[0].rig,'Creature');assert.ok(row.variants[0].model.originalSourceHash);
     assert.equal(row.related.filter(f=>f.kind==='video').length,1);assert.ok(!row.factoryFinal);
@@ -52,11 +52,11 @@ test('private paths, unrelated identities and final promotion are rejected',()=>
   }
   assert.ok(!/[A-Za-z]:[\\/]|credits|billing|\.blend/i.test(JSON.stringify(catalog)));
 });
-test('baseline 24 retain identities and expose reviewed v003 combat sets',()=>{
-  const rows=catalog.entities.filter(r=>r.reviewSummary.version==='v003');
+test('baseline 24 retain identities in the complete v004 sprite motion update',()=>{
+  const rows=catalog.entities.filter(r=>!['05A','05B','05C','05D','05E','11D'].includes(r.aliases[0]));
   assert.equal(rows.length,24);assert.equal(rows.reduce((n,r)=>n+r.reviewSummary.states.length,0),196);
   assert.equal(rows.filter(r=>r.reviewSummary.states.length===11).length,7);
   assert.equal(rows.filter(r=>r.reviewSummary.states.length===7).length,17);
-  for(const row of rows){assert.ok(['Attack','HitHeavy','Dash'].every(s=>row.reviewSummary.states.includes(s)));assert.equal(row.variants[0].rig,'Creature');assert.ok(!row.factoryFinal);}
-  assert.equal(catalog.motionReviewSources.length,2);assert.equal(catalog.motionMatrixSources.length,2);
+  for(const row of rows){assert.equal(row.reviewSummary.version,'v004');assert.ok(['Attack','HitHeavy','Dash'].every(s=>row.reviewSummary.states.includes(s)));assert.equal(row.variants[0].rig,'Creature');assert.ok(!row.factoryFinal);}
+  assert.equal(catalog.motionReviewSources.length,1);assert.equal(catalog.motionMatrixSources.length,1);
 });
