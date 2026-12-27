@@ -33,16 +33,16 @@ test('both unit cards share exact drivev002 while retaining independent models a
     assert.match(doc.body.textContent,/30fps/);assert.match(doc.body.textContent,/게임 적용·최종 승인과 구분/);d.window.close();
   }
 });
-test('all180 cumulative files exist and match SHA without local paths or final claims',()=>{
+test('all196 cumulative files exist and match SHA without local paths or final claims',()=>{
   const files=new Map(payload.entities.flatMap(e=>[...e.related,...e.variants.map(v=>v.model),...e.stageReview.flatMap(s=>s.files)]).map(f=>[f.url,f]));
-  assert.equal(files.size,180);
+  assert.equal(files.size,196);
   for(const f of files.values()){const bytes=readFileSync(new URL('..'+f.url,import.meta.url));assert.equal(bytes.length,f.size);assert.equal(createHash('sha256').update(bytes).digest('hex'),f.sourceHash);}
   assert.doesNotMatch(JSON.stringify(payload),/[A-Za-z]:[\\/]|\.blend|billing|credits/);
   assert(payload.entities.every(e=>e.reviewCandidate&&!e.factoryFinal));
 });
-test('eighteen approved people have 4K PBR and ten retain a separate static UV2K bake',()=>{
+test('eighteen approved people have 4K PBR and fourteen retain a separate static UV2K bake',()=>{
   const people=payload.entities.filter(e=>!e.sourceCharacterId.startsWith('KT-EG-CH-01')&&e.variants.length);
-  const uvPeople=new Set(['KT-IS-01','KT-IS-02','KT-IS-04','KT-IS-05','KT-IS-06','KT-IS-07','KT-IS-08','KT-IS-09','KT-IS-10','KT-EG-02']);
+  const uvPeople=new Set(['KT-IS-01','KT-IS-02','KT-IS-04','KT-IS-05','KT-IS-06','KT-IS-07','KT-IS-08','KT-IS-09','KT-IS-10','KT-EG-02','KT-EG-01','KT-EG-03','KT-EG-11','KT-EG-13']);
   assert.deepEqual(people.map(e=>e.sourceCharacterId),['KT-IS-01','KT-IS-02','KT-IS-04','KT-IS-05','KT-IS-06','KT-IS-07','KT-IS-08','KT-IS-09','KT-IS-10','KT-EG-01','KT-EG-02','KT-EG-03','KT-EG-11','KT-EG-13','KT-EG-14','KT-EG-08','KT-EG-09','KT-EG-10']);
   for(const e of people){
     const hasUV=uvPeople.has(e.sourceCharacterId);assert.equal(e.variants.length,hasUV?2:1);assert(e.variants.every(v=>v.rig==='Static'));assert.equal(e.stageReview.length,hasUV?4:3);
