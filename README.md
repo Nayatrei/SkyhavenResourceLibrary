@@ -44,3 +44,8 @@ Unity My Assets와 확인된 Fab 제품을 출처별로 합쳐 표시합니다. 
 보유 에셋의 분야 선택에서 배경, 캐릭터, VFX, 도구를 필터링합니다. 배경은 프롭, 캐릭터는 모션을 포함하며 복합 팩은 여러 분야에 나타날 수 있습니다. 음향·UI와 판단 근거가 없는 항목은 전체 보기에서 유지됩니다. 분야 변경은 스타일·스토어 분류를 초기화하고 검색어는 보존합니다. ownedType URL 매개변수로 선택을 복원합니다.
 
 RPG_Lab pill은 확인 날짜가 있는 프로젝트 파일 인벤토리로 필터링합니다. 제품 ID, 고유 폴더명, 패키지 manifest, 문서 대조 근거를 항목별로 표시하며 전체 패키지 반입이나 실행 호환성을 의미하지 않습니다. 미확인은 미설치와 다릅니다. 분야·스타일·검색과 조합되며 ownedProject=rpg-lab 링크로 복원합니다. 공개 데이터에는 프로젝트 상대 경로만 포함합니다. 인벤토리는 Nourish의 scripts/scan_owned_asset_installations.py로 다시 스캔한 뒤 기존 목록 게시 경로로 갱신합니다.
+
+
+**Farm Animal Companions** is an independent library category at `?scope=farm-animal-companions#companions`, without an inferred game assignment. The29 stable `companion:farm-pet-*` IDs retain `Companions/<actor>/V01/SQ` keys. Current publication is selected standalone concept PNGs only; future reviewed stages use the same entity/variant/review fields. A concept-only refresh refuses to remove a later model stage. Existing UC Mythic pets and11D hold remain separate.
+
+Publish the exact approved manifest: `python tools/publish_farm_companions.py --source <Manager/Concepts-For-Skyhaven.json> --expected-sha <approved SHA256> --site . --scratch <separate build folder>`. The publisher checks the pinned order,29 identities, standalone input filename/boundary, hashes and dimensions, and reuses lossless PNG metadata sanitation with unchanged pixels/color. Only hash-addressed public PNGs are copied; original boards/ReferenceOnly/internal fields are excluded. Normal tests, PR/main/Pages and operating verification are required.
