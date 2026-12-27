@@ -18,8 +18,8 @@ class KidsStageTests(unittest.TestCase):
         people=[dict(id=i,name=i,group='Israel',role='role',variant=None,art=dict(self.art,version='V02'),sd=dict(self.art,version='V03')) for i in sorted(PEOPLE)]
         units=[dict(id=i,name=i,group='Egypt',role='unit',art=dict(self.art,version='V01'),glb=self.static,maps=[]) for i in sorted(UNITS)]
         self.data=dict(scope='kids-tidebreak',collection='KidsTidebreak',reviewId='review',series='series',people=people,units=units,motion=dict(members=sorted(UNITS),version='v002',clip='Animation',steps=list('1234567'),reference=self.art,glb=self.motion,video=self.video,note='30fps',seconds=18.3))
-    def run_publish(self,data=None):
-        p=self.source/'Production/Publication/Stage-Input.json';p.write_text(json.dumps(data or self.data),encoding='utf-8');return publish(self.source,self.site,sha(p))
+    def run_publish(self,data=None,input_name='Stage-Input.json'):
+        p=self.source/'Production/Publication'/input_name;p.write_text(json.dumps(data or self.data),encoding='utf-8');return publish(self.source,self.site,sha(p),input_name)
     def test_same22_cards_refresh_and_approved_person_delivery_joins_same_actor(self):
         first=self.run_publish();self.assertEqual(first['revision'],self.run_publish()['revision'])
         self.data['people'][0]['deliveries']=[dict(version='V01',quality='SQ',stage='pbr',reviewStatus='approved-for-review-publication',glb=self.static,maps=[])]
@@ -37,9 +37,31 @@ class KidsStageTests(unittest.TestCase):
         person=d['entities'][0]['variants'][0]
         self.assertEqual(person['rig'],'unknown');self.assertIn('인물 자체 동작',person['compatibility']['note']);self.assertIn('Humanoid 호환성 검수 전',person['compatibility']['note'])
         self.assertEqual(d['entities'][-1]['variants'][1]['rig'],'Creature');self.assertEqual(len(d['entities']),22)
+    def test_named_cumulative_input_preserves_base_and_jpeg_type_extension(self):
+        self.run_publish();base=self.source/'Production/Publication/Stage-Input.json';before=base.read_bytes()
+        image=self.source/'sample-normal.jpg';image.write_bytes(b'jpeg-fixture')
+        self.data['people'][0]['deliveries']=[dict(version='V03',quality='SQ',stage='pbr',reviewStatus='approved-for-review-publication',glb=self.static,maps=[dict(file=image.name,sha256=sha(image),bytes=image.stat().st_size)])]
+        result=self.run_publish(input_name='Stage-Input-PBR-01.json');self.assertEqual(base.read_bytes(),before)
+        d=json.loads((self.site/'data/kids-tidebreak.json').read_text(encoding='utf-8'));texture=next(f for f in d['entities'][0]['related'] if f['kind']=='texture')
+        self.assertEqual(texture['extension'],'jpg');self.assertEqual(texture['mapType'],'Normal');self.assertTrue(texture['name'].endswith('Normal.jpg'));self.assertTrue(texture['url'].endswith('.jpg'))
+        self.assertEqual(result['revision'],self.run_publish(input_name='Stage-Input-PBR-01.json')['revision'])
+        self.data['people'][0].pop('deliveries')
+        with self.assertRaisesRegex(ValueError,'Cumulative'):self.run_publish(input_name='Stage-Input-PBR-01.json')
+        with self.assertRaisesRegex(ValueError,'filename'):publish(self.source,self.site,'anything','../Stage-Input.json')
     def test_animated_web_copy_keeps_skin_clip_and_binary_without_source_labels(self):
         media=self.root/'web';media.mkdir();original=self.source/'motion.glb';before=original.read_bytes();web=review_web_copy(original,media,True);after=web.read_bytes();n=struct.unpack_from('<I',before,12)[0];m=struct.unpack_from('<I',after,12)[0]
         self.assertEqual(before[20+n:],after[20+m:]);self.assertEqual(before,original.read_bytes());d=glb_document(web)
         self.assertEqual(d['animations'][0]['name'],'Animation');self.assertEqual(d['skins'][0]['joints'],[0]);self.assertNotIn('name',d['nodes'][0]);self.assertNotIn('extras',d['nodes'][0])
+    def test_uv2k_keeps_same_version_pbr_as_a_separate_static_stage(self):
+        pbr=dict(version='V03',quality='SQ',stage='pbr',reviewStatus='approved-for-review-publication',glb=self.static,maps=[])
+        uv=dict(pbr,stage='uv2k',maps=[dict(self.art,mapType=t) for t in ['BaseColor','ORM','Normal']])
+        self.data['people'][0]['deliveries']=[pbr];self.run_publish()
+        self.data['people'][0]['deliveries'].append(uv);self.run_publish(input_name='Stage-Input-UV2K-01.json')
+        actor=json.loads((self.site/'data/kids-tidebreak.json').read_text(encoding='utf-8'))['entities'][0]
+        self.assertEqual([v['id'].split(':')[-1] for v in actor['variants']],['uv2k','pbr']);self.assertTrue(all(v['rig']=='Static' for v in actor['variants']))
+        self.assertEqual(actor['stageReview'][-1]['label'],'UV·2K 베이크 · V03 SQ')
+        self.assertEqual([f['mapType'] for f in actor['stageReview'][-1]['files'][1:]],['BaseColor','ORM','Normal'])
+        uv['maps'].reverse()
+        with self.assertRaisesRegex(ValueError,'UV2K'):self.run_publish(input_name='Stage-Input-UV2K-01.json')
 
 if __name__=='__main__':unittest.main()
