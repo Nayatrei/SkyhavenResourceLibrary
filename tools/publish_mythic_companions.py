@@ -23,15 +23,18 @@ def glb_document(p,animated=True):
     if animated and re.search(r'[a-fA-F0-9]{8}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{12}',json.dumps(doc)):raise ValueError('Generation identifier in motion web GLB')
     return doc
 
-def static_web_copy(path,media):
+def review_web_copy(path,media,animated=False):
     """Remove optional labels/extras while preserving every binary geometry/texture byte."""
     raw=Path(path).read_bytes();length=struct.unpack_from('<I',raw,12)[0]
-    doc=glb_document(path,animated=False)
+    doc=glb_document(path,animated=animated)
     def clean(value):
         if isinstance(value,dict):return {k:clean(v) for k,v in value.items() if k not in {'name','extras'}}
         if isinstance(value,list):return [clean(v) for v in value]
         return value
+    animation_names=[a.get('name','') for a in doc.get('animations',[])]
+    if animated and any(not re.fullmatch(r'[A-Za-z][A-Za-z0-9_ -]{0,60}',name) for name in animation_names):raise ValueError('Unsafe motion name')
     doc=clean(doc);doc['asset'].pop('generator',None)
+    for animation,name in zip(doc.get('animations',[]),animation_names):animation['name']=name
     text=json.dumps(doc,separators=(',',':')).encode();text+=b' '*((-len(text))%4)
     if re.search(rb'[a-fA-F0-9]{8}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{12}',text):raise ValueError('Remote identifier remains in web metadata')
     binary=raw[20+length:]
@@ -39,8 +42,10 @@ def static_web_copy(path,media):
     target=media/(hashlib.sha256(body).hexdigest()+'.glb')
     if not target.exists():target.write_bytes(body)
     if target.read_bytes()!=body:raise ValueError('Static web copy mismatch')
-    glb_document(target,animated=False)
+    glb_document(target,animated=animated)
     return target
+
+def static_web_copy(path,media):return review_web_copy(path,media)
 
 def selected_motion_overlay(stage_file,matrix_file,allowed_codes=None):
     """Resolve a complete authorized group from its verified delivery."""

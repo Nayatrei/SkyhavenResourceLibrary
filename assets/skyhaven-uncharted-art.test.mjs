@@ -135,7 +135,7 @@ test('Uncharted keeps A candidates and registry identities while excluding seven
 });
 
 test('Arcturus display keeps legacy bookmarks while DK and Uncharted have separate scopes',()=>{
-  assert.deepEqual(libraryScopes.map(row=>row[1]),['All','Skyhaven','Purchased','Arcturus','Uncharted','DK']);
+  assert.deepEqual(libraryScopes.map(row=>row[1]),['All','Skyhaven','Purchased','Arcturus','Uncharted','DK','Kids Tidebreak']);
   assert.equal(readState('https://site.example/?scope=remake').scope,'remake');
   assert.equal(readState('https://site.example/?scope=dk4').scope,'dk4');
   assert.equal(assetScope({id:'character:dk4-protagonist-1',game:'skyhaven',libraryScope:'remake',group:'DK4RoyalCourtV2'}),'dk4');
