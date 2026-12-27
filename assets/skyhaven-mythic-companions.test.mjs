@@ -32,12 +32,12 @@ test('selected PBR stages have no inherited skin, motion, video or FBX claim',()
     assert.equal(row.related.filter(f=>f.kind==='texture').length,4);
   }
 });
-test('approved 05A-E motion supersedes static cards with seven clips while 11D remains on hold',()=>{
+test('approved 05A-E combat motion retains legacy clips and adds four while 11D remains on hold',()=>{
   const rows=catalog.entities.filter(r=>['05A','05B','05C','05D','05E'].includes(r.aliases[0]));
   assert.equal(rows.length,5);
   for(const row of rows){
-    assert.equal(row.reviewSummary.stage,'motion-review');assert.equal(row.reviewSummary.version,'v001');
-    assert.deepEqual(new Set(row.reviewSummary.states),new Set(['Idle','Walk','Run','Turn_L','Turn_R','Hit','Interact']));
+    assert.equal(row.reviewSummary.stage,'motion-review');assert.equal(row.reviewSummary.version,'v002');
+    assert.deepEqual(new Set(row.reviewSummary.states),new Set(['Idle','Walk','Run','Turn_L','Turn_R','Hit','Interact','Attack','Stomp','HitHeavy','Gallop']));
     assert.equal(row.variants[0].rig,'Creature');assert.ok(row.variants[0].model.originalSourceHash);
     assert.equal(row.related.filter(f=>f.kind==='video').length,1);assert.ok(!row.factoryFinal);
   }

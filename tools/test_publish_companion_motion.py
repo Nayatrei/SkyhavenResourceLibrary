@@ -47,5 +47,18 @@ class SelectedMotionTests(unittest.TestCase):
         Path(self.models['05C']['verification']['path']).write_text('{}')
         with self.assertRaisesRegex(ValueError,'verification changed'):self.resolve()
 
+    def test_reviewed_extension_uses_delivery_clip_set_instead_of_fixed_seven(self):
+        for code,s in self.stages.items():
+            s['version']='v002';s['states']+=['Attack','Stomp','HitHeavy','Gallop']
+            p=Path(self.models[code]['verification']['path']);v=json.loads(p.read_text())
+            v['clips']=[dict(name=k) for k in s['states']];p.write_text(json.dumps(v))
+            self.models[code]['verification']['sha256']=sha(p)
+        stages,motion=self.resolve()
+        self.assertEqual(len(motion['05C']['states']),11)
+        self.assertEqual(motion['05C']['version'],'v002')
+        self.assertEqual(stages['05C']['states'][:7],['Idle','Walk','Run','Turn_L','Turn_R','Hit','Interact'])
+        self.stages['05C']['states'][-1]='Attack'
+        with self.assertRaisesRegex(ValueError,'structure changed'):self.resolve()
+
 
 if __name__=='__main__':unittest.main()

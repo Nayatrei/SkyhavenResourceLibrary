@@ -53,7 +53,7 @@ def selected_motion_overlay(stage_file,matrix_file):
         v=read(verification['path'])
         if s['code']!=code or s['id']!=v['id'] or s['key']!=f"Companions/{s['id']}/V01/SQ" or s['stage']!='motion-review':raise ValueError('Motion identity changed: '+code)
         if s['fbxSha256']!=source['fbx']['sha256'] or v['fbx']!=source['fbx'] or s['videoSha256']!=source['movie']['sha256']:raise ValueError('Motion delivery changed: '+code)
-        if s['bones']!=v['boneCount'] or len(s['states'])!=7 or set(s['states'])!={c['name'] for c in v['clips']}:raise ValueError('Motion review structure changed: '+code)
+        if s['bones']!=v['boneCount'] or not s['states'] or len(s['states'])!=len(set(s['states'])) or len(s['states'])!=len(v['clips']) or set(s['states'])!={c['name'] for c in v['clips']}:raise ValueError('Motion review structure changed: '+code)
         if s['maps']!={k:f['sha256'] for k,f in v['maps'].items()} or set(s['maps'])!={'BaseColor','Normal','Metallic','Roughness'}:raise ValueError('Selected motion maps changed: '+code)
         motion[code]=dict(key=s['key'],version=s['version'],fbx=source['fbx'],video=source['movie'],maps=v['maps'],states=s['states'])
     return stages,motion
