@@ -1,13 +1,14 @@
-"""Publish only the approved standalone Farm Animal Companions concept intake."""
+"""Publish approved standalone Farm concepts or reviewed static stages on the same IDs."""
 import argparse,json,re,shutil
 from pathlib import Path
 from PIL import Image
-from publish_mythic_companions import read,sha
-from publish_griffin_companions import public_capture
+from publish_mythic_companions import read,sha,glb_document,review_web_copy
+from publish_griffin_companions import public_capture,checked
 
 ORDER_SHA='98b13905d89336fa32a25d277118191dae5874cbf1cc02bbc70c71f09c1e1972'
 SCOPE='farm-animal-companions'
 PACK='Farm Animal Companions'
+ROLES={'BaseColor','Normal','Metallic','Roughness'}
 
 def intake(source,expected_sha):
     source=Path(source).resolve()
@@ -42,7 +43,72 @@ def publish(source,site,scratch,expected_sha):
     target.parent.mkdir(parents=True,exist_ok=True);temp=target.with_suffix('.tmp');temp.write_text(raw,encoding='utf-8',newline='\n');temp.replace(target)
     return dict(count=29,revision=sha(target))
 
+def static_intake(source,expected_sha,entities):
+    source=Path(source).resolve();checked(source,expected_sha)
+    data=read(source);review_file=data['source'];checked(review_file['path'],review_file['sha256'])
+    if data['category']!=PACK or data['scope']!=SCOPE or data['gameAssigned'] is not False or data['version']!='V01' or data['line']!='SQ' or data['batch']!='static-v001':raise ValueError('Wrong static publication scope')
+    order_path=source.parent.parent/'Order.json';checked(order_path,ORDER_SHA)
+    orders={m['id']:m for m in read(order_path)['members']};reviews={m['id']:m for m in read(review_file['path'])['members']};seen=set()
+    if not data['members']:raise ValueError('Reviewed static members required')
+    for m in data['members']:
+        e=entities.get('companion:'+m['id']);review=reviews.get(m['id'],{})
+        if not e or m['id'] in seen or m['code']!=e['code'] or m['key']!=e['productionKey'] or m['stage']!='pbr' or m['sourceSHA256']!=e['cover']['originalSourceHash']:raise ValueError('Static concept identity changed')
+        seen.add(m['id'])
+        if review.get('staticDisplay') is not True or any(m[k]!=review.get(k) for k in ('code','key','stage','sourceSHA256','glb','maps')):raise ValueError('Static review does not approve selected files')
+        root=Path(orders[m['id']]['root']).resolve();model=checked(m['glb']['path'],m['glb']['sha256'],m['glb']['bytes'],root)
+        if model.parent!=root/'02.Progress' or model.suffix.lower()!='.glb' or set(m['maps'])!=ROLES:raise ValueError('Selected static GLB and four maps required')
+        glb_document(model,animated=False)
+        for role,f in m['maps'].items():
+            path=checked(f['path'],f['sha256'],f['bytes'],root)
+            if path.parent!=root/'03.Texture' or path.name!=m['code']+'-'+role+'-4K.jpg':raise ValueError('Selected 4K map required')
+            with Image.open(path) as image:
+                if image.size!=(4096,4096) or image.format!='JPEG' or image.getexif() or 'comment' in image.info:raise ValueError('Clean 4K JPEG required')
+        if e['variants'] and e['reviewSummary']['stage']!='pbr':raise ValueError('Static update cannot remove a later stage')
+    return data['members']
+
+def publish_stages(stage_source,stage_sha,site):
+    if not stage_source or len(stage_source)!=len(stage_sha):raise ValueError('Paired approved stage sources and hashes required')
+    site=Path(site);target=site/'data/farm-companions.json';payload=read(target)
+    if payload['scope']!=SCOPE or payload['orderSourceHash']!=ORDER_SHA or len(payload['entities'])!=29 or len({e['id'] for e in payload['entities']})!=29:raise ValueError('Existing Farm roster required')
+    entities={e['id']:e for e in payload['entities']};members=[]
+    for source,digest in zip(stage_source,stage_sha):members.extend(static_intake(source,digest,entities))
+    if len({m['id'] for m in members})!=len(members):raise ValueError('Duplicate static update')
+    media=site/'artwork/farm-companions/media';media.mkdir(parents=True,exist_ok=True)
+    for m in members:
+        e=entities['companion:'+m['id']]
+        def public_file(dest,name,kind):
+            relative=dest.relative_to(site).as_posix()
+            return dict(name=name,path=relative,url='/'+relative,kind=kind,extension=dest.suffix[1:],size=dest.stat().st_size,sourceHash=sha(dest))
+        clean=review_web_copy(m['glb']['path'],media)
+        model=public_file(clean,m['code']+' · '+e['name']+' · V01 SQ 정적 PBR 4K.glb','model');model['sourceModelHash']=m['glb']['sha256']
+        maps=[]
+        for role in ('BaseColor','Normal','Metallic','Roughness'):
+            f=m['maps'][role];dest=media/(f['sha256']+'.jpg')
+            if not dest.exists():shutil.copyfile(f['path'],dest)
+            if sha(dest)!=f['sha256']:raise ValueError('Public map copy mismatch')
+            texture=public_file(dest,m['code']+' · '+role+' · 4K.jpg','texture');texture.update(role=role,dimensions=[4096,4096]);maps.append(texture)
+        e['variants']=[dict(id=e['sourceCharacterId']+':V01:SQ:pbr',name='V01 SQ · 정적 PBR 4K',model=model,textures=maps,images=[],rig='Static',reviewCandidate=True,compatibility=dict(candidate=False,note='정적 PBR 검토 · 리그·동작 검수 전'))]
+        e['artOnly']=False;e['related']=[e['cover'],*maps];e['relatedCount']=len(e['related'])
+        summary=dict(stage='pbr',status='형상·PBR 검수 · 정적 4K',version='V01 SQ · 정적 PBR 4K',bindReview='리그 검수 전',motionReview='정적 GLB · 동작 없음',observation='독립 자료 분류 · 게임 귀속 및 정식 게임 승인과 별도')
+        if m['code']=='01B':summary['observation']+=' · 원본 초기 시야는 옆면입니다. 드래그해 다른 면을 확인하세요.'
+        e['reviewSummary']=summary;e['status']=summary['status']
+    payload['staticInputHashes']=list(dict.fromkeys(payload.get('staticInputHashes',[])+stage_sha))
+    payload['counts'].update(staticPBR=sum(bool(e['variants']) for e in entities.values()),artOnly=sum(e['artOnly'] for e in entities.values()))
+    raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
+    if re.search(r'[A-Za-z]:[\\/]|ReferenceOnly|billing|credits|viewBox',raw,re.I):raise ValueError('Private publication metadata')
+    temp=target.with_suffix('.tmp');temp.write_text(raw,encoding='utf-8',newline='\n');temp.replace(target)
+    return dict(updated=len(members),counts=payload['counts'],revision=sha(target))
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    for name in ('source','site','scratch','expected-sha'):p.add_argument('--'+name,required=True)
-    print(json.dumps(publish(**vars(p.parse_args()))))
+    p.add_argument('--site',required=True)
+    for name in ('source','scratch','expected-sha'):p.add_argument('--'+name)
+    p.add_argument('--stage-source',action='append',default=[]);p.add_argument('--stage-sha',action='append',default=[])
+    args=p.parse_args()
+    if args.stage_source:
+        if args.source or args.expected_sha or args.scratch:p.error('Choose concept or static stage publication')
+        result=publish_stages(args.stage_source,args.stage_sha,args.site)
+    else:
+        if not all((args.source,args.expected_sha,args.scratch)) or args.stage_sha:p.error('Concept source/hash/scratch required')
+        result=publish(args.source,args.site,args.scratch,args.expected_sha)
+    print(json.dumps(result))

@@ -2,7 +2,7 @@ import json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
-from publish_farm_companions import intake,publish
+from publish_farm_companions import intake,publish,static_intake,publish_stages
 
 class FarmPublisherTests(unittest.TestCase):
  def test_changed_manifest_fails_before_any_file_copy(self):
@@ -26,5 +26,32 @@ class FarmPublisherTests(unittest.TestCase):
   for e in payload['entities']:
    with Image.open(site/e['cover']['path']) as image:
     self.assertEqual(list(image.size),e['cover']['dimensions']);self.assertFalse({'File','Scene','prompt','workflow'}&set(image.info))
+
+ def static_fixture(self):
+  from publish_farm_companions import ORDER_SHA
+  m=dict(id='farm-pet-hen-01a',code='01A',key='Companions/farm-pet-hen-01a/V01/SQ',sourceSHA256='art',stage='pbr',glb={},maps={})
+  e=dict(code='01A',productionKey=m['key'],cover=dict(originalSourceHash='art'))
+  data=dict(category='Farm Animal Companions',scope='farm-animal-companions',gameAssigned=False,version='V01',line='SQ',batch='static-v001',source=dict(path='review.json',sha256='review'),members=[m])
+  return m,e,data,ORDER_SHA
+
+ def test_unapproved_static_display_or_changed_concept_stops_before_copy(self):
+  for change in ('held','different-art'):
+   m,e,data,_=self.static_fixture();review={**m,'staticDisplay':change!='held'}
+   if change=='different-art':m['sourceSHA256']='different'
+   with patch('publish_farm_companions.checked'),patch('publish_farm_companions.read',side_effect=[data,dict(members=[]),dict(members=[review])]):
+    with self.assertRaisesRegex(ValueError,'identity|does not approve'):static_intake('V01/Manager/input.json','pin',{'companion:'+m['id']:e})
+
+ def test_duplicate_batch_or_missing_paired_hash_cannot_publish(self):
+  with self.assertRaisesRegex(ValueError,'Paired'):publish_stages(['input'],[],'.')
+  m,_,_,_=self.static_fixture()
+  with patch('publish_farm_companions.read',return_value=dict(scope='farm-animal-companions',orderSourceHash=__import__('publish_farm_companions').ORDER_SHA,entities=[dict(id=str(i)) for i in range(29)])),patch('publish_farm_companions.static_intake',return_value=[m]):
+   with self.assertRaisesRegex(ValueError,'Duplicate'):publish_stages(['a','b'],['one','two'],'.')
+
+ def test_public_static_glbs_remain_static_embedded_and_without_private_metadata(self):
+  from publish_mythic_companions import glb_document
+  site=Path(__file__).resolve().parents[1];payload=json.loads((site/'data/farm-companions.json').read_text(encoding='utf-8'))
+  models=[e['variants'][0]['model'] for e in payload['entities'] if e['variants']];self.assertEqual(len(models),11)
+  for model in models:
+   doc=glb_document(site/model['path'],animated=False);self.assertEqual(len(doc['meshes']),1);self.assertEqual(len(doc['images']),3);self.assertNotIn('generator',doc['asset']);self.assertNotIn('extras',doc)
 
 if __name__=='__main__':unittest.main()
