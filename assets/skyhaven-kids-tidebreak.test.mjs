@@ -10,7 +10,7 @@ const payload=JSON.parse(readFileSync(new URL('../data/kids-tidebreak.json',impo
 
 test('Kids Tidebreak is a separate game scope with20 people and2 independent unit cards',()=>{
   const entries=kidsTidebreakEntities(payload);
-  assert(libraryScopes.some(([id,label])=>id==='kids-tidebreak'&&label==='Kids Tidebreak'));
+  assert(libraryScopes.some(([id,label])=>id==='kids-tidebreak'&&label==='AncientEgypt'));
   assert.equal(readState('https://example.test/?scope=kids-tidebreak#characters').scope,'kids-tidebreak');
   assert.equal(filterEntities(entries,{scope:'kids-tidebreak'},'characters').length,22);
   assert.equal(filterEntities(entries,{scope:'skyhaven'},'characters').length,0);
@@ -64,4 +64,16 @@ test('same-origin art downloads resolve relative media while retaining protected
   assert.equal(reviewFileForLink({reviewCandidate:true,related:[protectedFile],variants:[]},protectedFile.url,base),protectedFile);
   assert.equal(reviewFileForLink(entity,'https://example.test/other.png',base),undefined);
   assert.equal(reviewFileForLink({...entity,reviewCandidate:false},new URL(entity.cover.url,base).href,base),undefined);
+});
+
+
+test('AncientEgypt pack keeps old search and group URLs without changing actor or game identity',()=>{
+ const entries=kidsTidebreakEntities(payload);
+ for(const query of ['AncientEgypt','Kids Tidebreak','KidsTidebreak'])assert.equal(filterEntities(entries,{scope:'kids-tidebreak',query},'characters').length,22);
+ for(const group of new Set(entries.map(e=>e.group))){
+  assert.match(group,/^AncientEgypt · /);
+  const state=readState('https://example.test/?scope=kids-tidebreak&group='+encodeURIComponent(group.replace('AncientEgypt','Kids Tidebreak'))+'#characters');
+  assert.equal(state.group,group);assert.equal(filterEntities(entries,state,'characters').length,entries.filter(e=>e.group===group).length);
+ }
+ for(const e of entries){assert.equal(e.game,'kids-tidebreak');assert.equal(e.productionKey,'KidsTidebreak/'+e.sourceCharacterId);assert.match(kidsTidebreakReviewHTML(e),/제작 단계 · AncientEgypt/);}
 });
