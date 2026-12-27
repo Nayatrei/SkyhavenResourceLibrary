@@ -8,16 +8,25 @@ from publish_mythic_companions import read,sha,glb_document,review_web_copy
 
 PEOPLE={f'KT-IS-{i:02}' for i in range(1,11)}|{f'KT-EG-{i:02}' for i in (1,2,3,8,9,10,11,12,13,14)}
 UNITS={'KT-EG-CH-01-Horse','KT-EG-CH-01'}
-STAGES={'shape':'형상 검수','pbr':'재질 검수','motion':'동작 검수'}
+STAGES={'shape':'형상 검수','pbr':'재질 검수','uv2k':'UV·2K 베이크','motion':'동작 검수'}
+def map_type(f):
+    types={'basecolor':'BaseColor','albedo':'BaseColor','normal':'Normal','roughness':'Roughness','metallic':'Metallic','orm':'ORM'}
+    match=re.search(r'(?:^|[-_])(basecolor|albedo|normal|roughness|metallic|orm)\.[^.]+$',Path(f['file']).name,re.I)
+    role=f.get('mapType') or (types[match[1].lower()] if match else None)
+    if role not in set(types.values()):raise ValueError('Explicit PBR map type required')
+    return role
 
-def publish(source,site,expected_sha):
-    source,site=Path(source).resolve(),Path(site).resolve();input_path=source/'Production/Publication/Stage-Input.json'
+def publish(source,site,expected_sha,input_name='Stage-Input.json'):
+    if not re.fullmatch(r'Stage-Input(?:-[A-Za-z0-9-]+)?\.json',input_name):raise ValueError('Approved input filename required')
+    source,site=Path(source).resolve(),Path(site).resolve();input_path=source/'Production/Publication'/input_name
     if sha(input_path)!=expected_sha:raise ValueError('Approved stage input hash changed')
     data=read(input_path)
     if data['scope']!='kids-tidebreak' or data['collection']!='KidsTidebreak':raise ValueError('Wrong game scope')
     people,units=data['people'],data['units'];motion=data['motion']
     if len(people)!=20 or {r['id'] for r in people}!=PEOPLE or len(units)!=2 or {r['id'] for r in units}!=UNITS:raise ValueError('Exact22 approved identities required')
     if set(motion['members'])!=UNITS or motion['version']!='v002' or motion['clip']!='Animation' or len(motion['steps'])!=7:raise ValueError('Approved drive set changed')
+    previous_path=site/'data/kids-tidebreak.json'
+    previous={e['sourceCharacterId']:e for e in read(previous_path)['entities']} if previous_path.exists() else {}
     def checked(f):
         path=(source/f['file']).resolve()
         if not path.is_relative_to(source) or path.suffix.lower() not in {'.png','.jpg','.jpeg','.glb','.mp4'}:raise ValueError('Unapproved file boundary')
@@ -34,7 +43,11 @@ def publish(source,site,expected_sha):
             delivery_ids.add(key)
             selected.extend([delivery['glb'],*delivery.get('maps',[])])
             if delivery.get('video'):selected.append(delivery['video'])
+            for f in delivery.get('maps',[]):map_type(f)
+            if delivery['stage']=='uv2k' and [map_type(f) for f in delivery.get('maps',[])]!=['BaseColor','ORM','Normal']:raise ValueError('UV2K requires BaseColor, ORM, Normal maps in order')
             glb_document(checked(delivery['glb']),animated=delivery['stage']=='motion')
+        incoming={row['id']+':'+v['version']+':'+v['quality']+':'+v['stage'] for v in row.get('deliveries',[])}
+        if not {v['id'] for v in previous.get(row['id'],{}).get('variants',[])}.issubset(incoming):raise ValueError('Cumulative input must retain published delivery stages')
     for row in units:selected.extend([row['art'],row['glb'],*row['maps']]);glb_document(checked(row['glb']),animated=False)
     selected.extend([motion['reference'],motion['glb'],motion['video']])
     for f in selected:checked(f)
@@ -46,7 +59,7 @@ def publish(source,site,expected_sha):
         if not target.exists():shutil.copyfile(original,target)
         digest=sha(target)
         if kind!='model' and digest!=f['sha256']:raise ValueError('Published copy mismatch')
-        result=dict(name=name,path=target.relative_to(site).as_posix(),url='/'+target.relative_to(site).as_posix(),sourceHash=digest,kind=kind,extension=target.suffix[1:],size=target.stat().st_size)
+        result=dict(name=Path(name).stem+target.suffix.lower(),path=target.relative_to(site).as_posix(),url='/'+target.relative_to(site).as_posix(),sourceHash=digest,kind=kind,extension=target.suffix[1:],size=target.stat().st_size)
         if kind=='model':result['sourceModelHash']=f['sha256']
         return result
     drive=file(motion['glb'],'model','연결 주행 · v002.glb',True)
@@ -65,7 +78,11 @@ def publish(source,site,expected_sha):
         for delivery in row.get('deliveries',[]):
             key=delivery['version']+':'+delivery['quality']+':'+delivery['stage'];label=STAGES[delivery['stage']]+' · '+delivery['version']+' '+delivery['quality'];model=file(delivery['glb'],'model',actor+' · '+key+'.glb',delivery['stage']=='motion')
             if any(v['id']==actor+':'+key for v in variants):raise ValueError('Duplicate delivery stage')
-            files=[model,*[file(f,'texture',actor+' · 맵 '+str(i+1)+'.png') for i,f in enumerate(delivery.get('maps',[]))]]
+            textures=[]
+            for f in delivery.get('maps',[]):
+                role=map_type(f)
+                texture=file(f,'texture',actor+' · '+role+Path(f['file']).suffix);texture['mapType']=role;textures.append(texture)
+            files=[model,*textures]
             if delivery.get('video'):files.append(file(delivery['video'],'video',actor+' · '+key+'.mp4'))
             variants.insert(0,variant(actor,key,label,model,delivery['stage']=='motion'));related.extend(files[1:]);stages.append(dict(label=label,variantId=actor+':'+key,files=files,note=delivery.get('note','')))
         entities.append(entity(row,sd,related,variants,stages))
@@ -85,4 +102,5 @@ def publish(source,site,expected_sha):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ['source','site','expected-sha']:p.add_argument('--'+name,required=True)
+    p.add_argument('--input-name',default='Stage-Input.json')
     print(json.dumps(publish(**vars(p.parse_args()))))
