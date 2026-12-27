@@ -44,6 +44,18 @@ class SelectedMotionTests(unittest.TestCase):
         self.assertEqual(motion['05C']['maps']['Normal']['sha256'],'Normal-hash')
         self.assertNotIn('verification',motion['05C'])
 
+    def test_complete_combined_group_updates_same_ids_and_excludes_hold(self):
+        code='11A';s=copy.deepcopy(self.stages['05A'])
+        s.update(code=code,id='pet-'+code,key=f'Companions/pet-{code}/V01/SQ',version='v004')
+        p=self.root/(code+'.json');v=json.loads(Path(self.models['05A']['verification']['path']).read_text());v['id']=s['id'];p.write_text(json.dumps(v))
+        m=copy.deepcopy(self.models['05A']);m['verification']=dict(path=str(p),sha256=sha(p))
+        self.stages[code]=s;self.models[code]=m
+        stages,motion=self.resolve(allowed_codes={code})
+        self.assertEqual(len(motion),6);self.assertEqual(stages[code]['key'],s['key'])
+        self.assertNotIn('11D',motion)
+        with self.assertRaises(ValueError):self.resolve(allowed_codes={code,'11B'})
+        with self.assertRaises(ValueError):self.resolve(stages=dict(self.stages,**{'11D':s}),allowed_codes={code})
+
     def test_missing_or_unrelated_identity_cannot_enter_overlay(self):
         for changed in ({k:v for k,v in self.stages.items() if k!='05E'},dict(self.stages,**{'11D':self.stages['05C']})):
             with self.assertRaisesRegex(ValueError,'Exact five'):self.resolve(stages=changed)
