@@ -1,5 +1,5 @@
 export const humanoidMotion=v=>v?.rig==='Humanoid'||v?.webRig?.humanoid===true;
-export const libraryScopes=[['all','All'],['skyhaven','Skyhaven'],['purchased','Purchased'],['remake','Arcturus'],['uncharted','Uncharted'],['dk4','DK']];
+export const libraryScopes=[['all','All'],['skyhaven','Skyhaven'],['purchased','Purchased'],['remake','Arcturus'],['uncharted','Uncharted'],['dk4','DK'],['kids-tidebreak','Kids Tidebreak']];
 const legacyScopes={skyhaven:'skyhaven',companion:'skyhaven',legends:'skyhaven',shared:'purchased'};
 const arcturus=/^arcturus(?:[ _-]|$)/i;
 const externalOrigins=/POLYGON 색인|AssetOrigin productId|UnrealToUnity prefab catalog|Dekogon ResourceCatalog/i;

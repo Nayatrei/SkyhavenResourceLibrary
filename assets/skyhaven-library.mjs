@@ -1,8 +1,9 @@
-import {loadRegisteredCharacters,registeredFileBlob,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=20261203-static-review';
+import {loadRegisteredCharacters,registeredFileBlob,reviewFileForLink,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=kids-tidebreak';
 import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets4';
+import {loadKidsTidebreak,kidsTidebreakReviewHTML} from './skyhaven-kids-tidebreak.mjs';
 import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
-import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=shared-roster';
+import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=kids-tidebreak';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
 import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=shared-roster';
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
@@ -39,6 +40,7 @@ async function connectFactory(data){
   for(const entity of [...factoryReviews.entities,...factoryFinals.entities,...registered.entities])detailCache.set(entity.id,entity);
   const merged=mergeCharacterSources(data,factoryFinals.entities,registered.entities,factoryReviews.entities);
   try{const pets=await loadMythicCompanions(),ids=new Set(pets.map(p=>p.id));for(const pet of pets)detailCache.set(pet.id,pet);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...pets];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
+  try{const kids=await loadKidsTidebreak(),ids=new Set(kids.map(e=>e.id));for(const entity of kids)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...kids];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
   try{
     const [archive,roster]=await Promise.all([art.load(),catalogCache.read(UNCHARTED_API).catch(()=>null)]);
     const shared=roster?sharedSkyhavenCards(roster):[];
@@ -156,7 +158,7 @@ async function choose(id,variantId){
 }
 function detailHeader(){
   const views=[...(!selected.artOnly?[category==='animations'?['motion','애니메이션']:['3d','3D 미리보기']]:[]),
-    ...(selected.factoryFinal?[['captures','모델 앞·뒤']]:[]),['art','원화·초상화'],...(selected.mythicPet?[['review','검수·영상']]:!selected.artOnly?[['dialogue','대사']]:[]),['sources','버전·원본']];
+    ...(selected.factoryFinal?[['captures','모델 앞·뒤']]:[]),['art','원화·초상화'],...(selected.kidsTidebreak?[['stages','단계·검수']]:selected.mythicPet?[['review','검수·영상']]:!selected.artOnly?[['dialogue','대사']]:[]),['sources','버전·원본']];
   return `${collectionViews.has(activeView)?`<a class="catalog-roster-back" href="#${category}">← 에셋 목록</a>`:''}<header class="asset-heading"><div><p class="eyebrow">${esc([selected.group,scopeLabel(assetScope(selected)),selected.factoryFinal?finalLabel(selected):selected.factoryReview?reviewLabel(selected):''].filter(Boolean).join(' · '))}</p><h2>${esc(cleanName(selected.name))}</h2>${selected.status?`<p class="compatibility-note">${selected.status==='review_candidate'?'검토 후보 · 사용자 외형 채택 대기':esc(selected.status)}</p>`:''}</div><div class="asset-view-controls">${selected.variants.length>1?`<label>형태<select id="variant-choice">${selected.variants.map(v=>`<option value="${esc(v.id)}" ${variant?.id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>`:''}<label>상세 보기<select id="asset-view-choice">${views.map(([id,name])=>`<option value="${id}" ${tab===id?'selected':''}>${name}</option>`).join('')}</select></label></div></header>`;
 }
 function sceneDetail(){
@@ -198,6 +200,8 @@ async function detail(){
     }catch(error){if(!signal.aborted){content.querySelector('.compatibility-note').textContent=error.message;}}
   }else if(tab==='review'&&selected.mythicPet){
     content.innerHTML=companionReviewHTML(selected);
+  }else if(tab==='stages'&&selected.kidsTidebreak){
+    content.innerHTML=kidsTidebreakReviewHTML(selected);
   }else if(tab==='captures'){
     const images=variant?.images||[];
     content.innerHTML=images.length?`<p>실제 납품 FBX 캡처 · ${esc(variant.name)} · 모델과 텍스처 SHA 연결. 모션·Unity·사용자 채택 검증과 별도입니다.</p><div class="art-grid">${images.map(f=>`<figure><a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.url)}" alt="${esc(selected.name)} 실제 모델 ${f.view==='front'?'정면':f.view==='back'?'후면':'상세'}" loading="lazy"></a><figcaption>${f.view==='front'?'정면':f.view==='back'?'후면':'상세'} · ${esc(f.modelHash.slice(0,12))}</figcaption></figure>`).join('')}</div>`:'<p>현재 모델 SHA에 연결된 스크린샷이 없습니다. 원화로 대신 표시하지 않습니다.</p>';
@@ -484,7 +488,8 @@ function setFilter(key,value){
   const url=stateURL();
   url.hash=category==='file'?'files':activeView;
   if(key==='scope'){
-    if(value==='uncharted'||value==='dk4')url.hash='characters/'+value;
+    if(value==='kids-tidebreak')url.hash='characters';
+    else if(value==='uncharted'||value==='dk4')url.hash='characters/'+value;
     else if(value!=='all'&&(unchartedArtRoute()||dk4ArtRoute()))url.hash=value==='remake'?'characters/art':'characters';
   }
   history.pushState(null,'',url);
@@ -514,6 +519,7 @@ document.addEventListener('click',event=>{
   if(el.dataset.item)packItem(el.dataset.item);
   if(el.dataset.copy)void copy(el.dataset.copy);
   if(el.dataset.assetView){tab=el.dataset.assetView;void detail();}
+  if(el.dataset.assetVariant){tab='3d';void choose(selected.id,el.dataset.assetVariant);}
     if(el.dataset.motion){const motion=motions.find(m=>m.id===el.dataset.motion);if(motion)void applyMotion(motion);}
     if(el.hasAttribute('data-embedded'))void viewer?.playEmbedded(Number(el.dataset.embedded));
   if(el.hasAttribute('data-motion-query')){state.motionQuery=el.dataset.motionQuery;motionLimit=60;saveState();motionBrowser($('inline-motions'));}
@@ -545,7 +551,7 @@ document.addEventListener('click',async event=>{
   if(link){
     event.preventDefault();
     if(link.getAttribute('aria-busy')==='true')return;
-    const file=selected?.reviewCandidate&&[...selected.related,...selected.variants.flatMap(v=>[v.model,...v.textures])].find(f=>f.url===link.href);
+    const file=reviewFileForLink(selected,link.href);
     if(!file)return;
     link.setAttribute('aria-busy','true');const signal=life?.signal;
     try{
