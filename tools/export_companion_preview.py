@@ -12,6 +12,7 @@ rigs=[o for o in bpy.context.scene.objects if o.type=='ARMATURE']
 if not meshes or not rigs or not bpy.data.actions:
     raise ValueError('Expected the selected skinned motion FBX')
 for i,o in enumerate(bpy.data.objects):o.name=f'{o.type}_{i}'
+for i,mesh in enumerate(bpy.data.meshes):mesh.name=f'Mesh_{i}'
 for action in bpy.data.actions:
     action.name=action.name.replace('\\','/').rsplit('/',1)[-1].split('|')[-1]
 material=bpy.data.materials.new('Pet_PBR');material.use_nodes=True

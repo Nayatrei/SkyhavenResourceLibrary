@@ -32,6 +32,20 @@ test('selected PBR stages have no inherited skin, motion, video or FBX claim',()
     assert.equal(row.related.filter(f=>f.kind==='texture').length,4);
   }
 });
+test('approved 05A-E motion supersedes static cards with seven clips while 11D remains on hold',()=>{
+  const rows=catalog.entities.filter(r=>['05A','05B','05C','05D','05E'].includes(r.aliases[0]));
+  assert.equal(rows.length,5);
+  for(const row of rows){
+    assert.equal(row.reviewSummary.stage,'motion-review');assert.equal(row.reviewSummary.version,'v001');
+    assert.deepEqual(new Set(row.reviewSummary.states),new Set(['Idle','Walk','Run','Turn_L','Turn_R','Hit','Interact']));
+    assert.equal(row.variants[0].rig,'Creature');assert.ok(row.variants[0].model.originalSourceHash);
+    assert.equal(row.related.filter(f=>f.kind==='video').length,1);assert.ok(!row.factoryFinal);
+  }
+  assert.equal(rows.find(r=>r.aliases[0]==='05C').reviewSummary.bones,59);
+  const held=catalog.entities.find(r=>r.aliases[0]==='11D');
+  assert.ok(held.artOnly);assert.equal(held.variants.length,0);
+  assert.match(catalog.motionReviewSourceHash,/^[a-f0-9]{64}$/);assert.match(catalog.motionMatrixSourceHash,/^[a-f0-9]{64}$/);
+});
 test('private paths, unrelated identities and final promotion are rejected',()=>{
   for(const change of [r=>r.related[0].url='file:///K:/private.png',r=>r.id='character:other',r=>r.factoryFinal=true]){
     const bad=structuredClone(catalog);change(bad.entities[0]);assert.throws(()=>companionEntities(bad));

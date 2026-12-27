@@ -7,6 +7,8 @@ py -3 -B tools/publish_mythic_companions.py --handoff "<approved-handoff>" --sit
 npm test
 ```
 
+For the approved 05A–E motion update, append `--motion-stage "<approved-Stage-05-Motion.json>" --motion-matrix "<approved-Production-Matrix.json>"`. Both inputs are required together. The publisher resolves each delivery's maps from its SHA-verified verification record, checks the same identity, production key, seven clips, joint count and selected file hashes, then supersedes that card's static PBR stage. Other motion cards and the concept-only hold retain their existing identities and media. The catalog records the two input hashes independently of the source FBX and derived web GLB hashes.
+
 Run one conversion job at a time. The publisher validates both selected Order.json rosters, pinned concepts, currentMotion, Stage-Review.json and exact input hashes. It imports each selected FBX into a fresh background Blender process capped at four threads, builds PBR materials from its four selected maps, and exports a self-contained GLB. Public metadata contains separate FBX source and web GLB hashes. Raw FBX, BLEND, local file references, rejected alternatives and billing records are excluded.
 
 The GLB gate requires the same clip names and skin joint count as the selected review. It rejects external resources and private paths. These checks establish export structure, not appearance, gameplay or final acceptance. The source's bind review, motion review, observations and exact video remain separate from web playback.

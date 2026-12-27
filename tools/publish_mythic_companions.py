@@ -42,13 +42,33 @@ def static_web_copy(path,media):
     glb_document(target,animated=False)
     return target
 
-def publish(handoff,site,scratch,blender):
+def selected_motion_overlay(stage_file,matrix_file):
+    """Resolve only the five explicitly approved motion stages from their verified delivery."""
+    stages=read(stage_file);models=read(matrix_file)['models']
+    if set(stages)!=set(models) or set(stages)!={'05A','05B','05C','05D','05E'}:raise ValueError('Exact five motion identities required')
+    motion={}
+    for code,s in stages.items():
+        source=models[code];verification=source['verification']
+        if sha(verification['path'])!=verification['sha256']:raise ValueError('Motion verification changed: '+code)
+        v=read(verification['path'])
+        if s['code']!=code or s['id']!=v['id'] or s['key']!=f"Companions/{s['id']}/V01/SQ" or s['stage']!='motion-review':raise ValueError('Motion identity changed: '+code)
+        if s['fbxSha256']!=source['fbx']['sha256'] or v['fbx']!=source['fbx'] or s['videoSha256']!=source['movie']['sha256']:raise ValueError('Motion delivery changed: '+code)
+        if s['bones']!=v['boneCount'] or len(s['states'])!=7 or set(s['states'])!={c['name'] for c in v['clips']}:raise ValueError('Motion review structure changed: '+code)
+        if s['maps']!={k:f['sha256'] for k,f in v['maps'].items()} or set(s['maps'])!={'BaseColor','Normal','Metallic','Roughness'}:raise ValueError('Selected motion maps changed: '+code)
+        motion[code]=dict(key=s['key'],version=s['version'],fbx=source['fbx'],video=source['movie'],maps=v['maps'],states=s['states'])
+    return stages,motion
+
+def publish(handoff,site,scratch,blender,motion_stage=None,motion_matrix=None):
     handoff,site,scratch=map(Path,(handoff,site,scratch))
     motion=read(handoff/'V01/Manager/Review30-Motion-v002.json')['currentMotion']
     stage_path=handoff/'V01/Manager/Skyhaven/Stage-Review.json';stages=read(stage_path)
     pbr_path=stage_path.with_name('Stage-05-PBR.json');pbr=read(pbr_path)['rows'] if pbr_path.exists() else {}
     if not set(pbr).issubset({'05A','05B','05C','05D','05E'}):raise ValueError('Unapproved PBR identity')
     stages.update({code:row for code,row in pbr.items() if code not in motion})
+    if bool(motion_stage)!=bool(motion_matrix):raise ValueError('Both approved motion inputs required')
+    if motion_stage:
+        selected_stages,selected_motion=selected_motion_overlay(motion_stage,motion_matrix)
+        stages.update(selected_stages);motion.update(selected_motion)
     previous_path=site/'data/mythic-companions.json'
     previous={e['id']:e for e in read(previous_path)['entities']} if previous_path.exists() else {}
     members=read(handoff/'V01/Order.json')['members']+read(handoff/'V02/Order.json')['members']
@@ -59,6 +79,7 @@ def publish(handoff,site,scratch,blender):
         if s['id']!=m['id'] or s['artSha256']!=m['sha256'] or sha(m['pinnedConcept'])!=m['sha256']:raise ValueError('Concept identity/hash changed')
         if v:
             if v['key']!=s['key'] or s['fbxSha256']!=v['fbx']['sha256'] or s['videoSha256']!=v['video']['sha256']:raise ValueError('Motion review source changed')
+            if s['maps']!={k:f['sha256'] for k,f in v['maps'].items()}:raise ValueError('Motion review maps changed')
             for role,f in [('fbx',v['fbx']),('video',v['video']),*v['maps'].items()]:
                 if sha(f['path'])!=f['sha256']:raise ValueError('Source changed: '+m['code']+'/'+role)
         elif m['code'] in pbr:
@@ -105,6 +126,7 @@ def publish(handoff,site,scratch,blender):
         entities.append(dict(id='companion:'+m['id'],sourceCharacterId=m['id'],productionKey=s['key'],name=m['name']+' · '+m['selectedTitle'],category='companions',group='Uncharted Mythic Pets',game='uncharted',libraryScope='uncharted',quality='SQ',productionVersion='V01',status=s['status'],mythicPet=True,reviewCandidate=True,artOnly=not variants,variants=variants,cover=concept,related=related,relatedCount=len(related),reviewSummary=summary,aliases=[code,m['species'],m['selectedTitle'],'신화 펫']))
         print(code,'ready',flush=True)
     payload=dict(schemaVersion=1,entities=entities,counts=dict(total=30,motion=len(motion),static=len(set(pbr)-set(motion))),reviewSourceHash=sha(stage_path),pbrReviewSourceHash=sha(pbr_path) if pbr else None)
+    if motion_stage:payload.update(motionReviewSourceHash=sha(motion_stage),motionMatrixSourceHash=sha(motion_matrix))
     raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
     (site/'data/mythic-companions.json').write_text(raw,encoding='utf-8',newline='\n')
     return dict(count=len(entities),motion=len(motion),revision=hashlib.sha256(raw.encode()).hexdigest())
@@ -112,4 +134,5 @@ def publish(handoff,site,scratch,blender):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('handoff','site','scratch','blender'):p.add_argument('--'+name,required=True,type=Path)
+    for name in ('motion-stage','motion-matrix'):p.add_argument('--'+name,type=Path)
     print(json.dumps(publish(**vars(p.parse_args()))))
