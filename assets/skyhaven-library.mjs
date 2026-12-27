@@ -1,10 +1,11 @@
+import {loadFarmCompanions} from './skyhaven-farm-companions.mjs';
 import {loadRegisteredCharacters,registeredFileBlob,reviewFileForLink,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=kids-tidebreak';
 import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets4';
 import {loadGriffinCompanions} from './skyhaven-griffin-companions.mjs';
 import {loadKidsTidebreak,kidsTidebreakReviewHTML} from './skyhaven-kids-tidebreak.mjs?v=ancientegypt';
 import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
-import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=ancientegypt';
+import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=farm-concepts';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
 import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=shared-roster';
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
@@ -36,13 +37,14 @@ let activeView='',routeURL='';
 let data,motions=[],raw,category='',selected,variant,tab='3d',viewer,life,revision=0,packData,limit=70,motionLimit=60,selectedMotion,pendingMotion;
 let environmentView;
 let factoryFinals={entities:[],issues:[],error:null},factoryReviews={entities:[],issues:[],error:null},registered={entities:[],error:null};
-let kidsError='';
+let kidsError='',farmError='';
 async function connectFactory(data){
   [factoryFinals,factoryReviews,registered]=await Promise.all([loadFactoryFinals(),loadFactoryReviews(),loadRegisteredCharacters()]);
   for(const entity of [...factoryReviews.entities,...factoryFinals.entities,...registered.entities])detailCache.set(entity.id,entity);
   const merged=mergeCharacterSources(data,factoryFinals.entities,registered.entities,factoryReviews.entities);
   try{const pets=await loadMythicCompanions(),ids=new Set(pets.map(p=>p.id));for(const pet of pets)detailCache.set(pet.id,pet);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...pets];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
   try{const griffins=await loadGriffinCompanions(),ids=new Set(griffins.map(e=>e.id));for(const entity of griffins)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...griffins];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
+  try{const farm=await loadFarmCompanions(),ids=new Set(farm.map(e=>e.id));farmError='';for(const e of farm)detailCache.set(e.id,e);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...farm];}catch(error){farmError=error.message;}
   try{const kids=await loadKidsTidebreak(),ids=new Set(kids.map(e=>e.id));kidsError='';for(const entity of kids)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...kids];}catch(error){kidsError=error.message;}
   try{
     const [archive,roster]=await Promise.all([art.load(),catalogCache.read(UNCHARTED_API).catch(()=>null)]);
@@ -134,7 +136,7 @@ function cards(){
 }
 function shell(id){
   const title=category==='companions'?'크리처':'캐릭터';
-  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='characters'?`<p role="status">${esc(state.scope==='kids-tidebreak'?kidsError||'AncientEgypt · 단계별 제작 자료 · 게임 적용·최종 승인 전':finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
+  $('main').innerHTML=`<div class="library-heading"><h1>${title}</h1>${category==='companions'&&state.scope==='farm-animal-companions'?`<p role="status">${esc(farmError||'Farm Animal Companions · 채택 단독 원화 · 모델 공개 전')}</p>`:''}${category==='characters'?`<p role="status">${esc(state.scope==='kids-tidebreak'?kidsError||'AncientEgypt · 단계별 제작 자료 · 게임 적용·최종 승인 전':finalStatus())}</p>`:''}</div><div class="library-workbench command-workbench" data-detail-open="${!!id}"><section class="library-browse command-browse" aria-label="에셋 목록"><p id="asset-count" role="status"></p><div id="asset-cards"></div></section><section class="library-detail" id="library-detail" aria-label="에셋 미리보기"><div class="command-stage-empty"><h2>미리보기</h2><p>목록에서 에셋을 선택하세요.</p></div></section></div>`;
 }
 async function asset(id,{signal}={}){if(!detailCache.has(id))detailCache.set(id,await catalogCache.read(API+'/assets/'+encodeURIComponent(id),{signal}));const entity=detailCache.get(id);if(productionBindings.has(id))entity.unity=productionBindings.get(id);return entity;}
 async function environmentAsset(id){
@@ -161,7 +163,7 @@ async function choose(id,variantId){
 }
 function detailHeader(){
   const views=[...(!selected.artOnly?[category==='animations'?['motion','애니메이션']:['3d','3D 미리보기']]:[]),
-    ...(selected.factoryFinal?[['captures','모델 앞·뒤']]:[]),['art','원화·초상화'],...(selected.kidsTidebreak?[['stages','단계·검수']]:selected.mythicPet||selected.griffinCompanion?[['review','검수·영상']]:!selected.artOnly?[['dialogue','대사']]:[]),['sources','버전·원본']];
+    ...(selected.factoryFinal?[['captures','모델 앞·뒤']]:[]),['art','원화·초상화'],...(selected.kidsTidebreak?[['stages','단계·검수']]:selected.farmCompanion?[['review','단계·검수']]:selected.mythicPet||selected.griffinCompanion?[['review','검수·영상']]:!selected.artOnly?[['dialogue','대사']]:[]),['sources','버전·원본']];
   return `${collectionViews.has(activeView)?`<a class="catalog-roster-back" href="#${category}">← 에셋 목록</a>`:''}<header class="asset-heading"><div><p class="eyebrow">${esc([selected.group,scopeLabel(assetScope(selected)),selected.factoryFinal?finalLabel(selected):selected.factoryReview?reviewLabel(selected):''].filter(Boolean).join(' · '))}</p><h2>${esc(cleanName(selected.name))}</h2>${selected.status?`<p class="compatibility-note">${selected.status==='review_candidate'?'검토 후보 · 사용자 외형 채택 대기':esc(selected.status)}</p>`:''}</div><div class="asset-view-controls">${selected.variants.length>1?`<label>형태<select id="variant-choice">${selected.variants.map(v=>`<option value="${esc(v.id)}" ${variant?.id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>`:''}<label>상세 보기<select id="asset-view-choice">${views.map(([id,name])=>`<option value="${id}" ${tab===id?'selected':''}>${name}</option>`).join('')}</select></label></div></header>`;
 }
 function sceneDetail(){
@@ -201,7 +203,7 @@ async function detail(){
         if(first)await applyMotion(first.motion);
       }
     }catch(error){if(!signal.aborted){content.querySelector('.compatibility-note').textContent=error.message;}}
-  }else if(tab==='review'&&(selected.mythicPet||selected.griffinCompanion)){
+  }else if(tab==='review'&&(selected.mythicPet||selected.griffinCompanion||selected.farmCompanion)){
     content.innerHTML=companionReviewHTML(selected);
   }else if(tab==='stages'&&selected.kidsTidebreak){
     content.innerHTML=kidsTidebreakReviewHTML(selected);
@@ -494,7 +496,8 @@ function setFilter(key,value){
   const url=stateURL();
   url.hash=category==='file'?'files':activeView;
   if(key==='scope'){
-    if(value==='kids-tidebreak')url.hash='characters';
+    if(value==='farm-animal-companions')url.hash='companions';
+    else if(value==='kids-tidebreak')url.hash='characters';
     else if(value==='uncharted'||value==='dk4')url.hash='characters/'+value;
     else if(value!=='all'&&(unchartedArtRoute()||dk4ArtRoute()))url.hash=value==='remake'?'characters/art':'characters';
   }
