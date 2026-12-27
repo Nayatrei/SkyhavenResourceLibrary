@@ -50,7 +50,7 @@ class FarmPublisherTests(unittest.TestCase):
  def test_public_static_glbs_remain_static_embedded_and_without_private_metadata(self):
   from publish_mythic_companions import glb_document
   site=Path(__file__).resolve().parents[1];payload=json.loads((site/'data/farm-companions.json').read_text(encoding='utf-8'))
-  models=[e['variants'][0]['model'] for e in payload['entities'] if e['variants']];self.assertEqual(len(models),11)
+  models=[e['variants'][0]['model'] for e in payload['entities'] if e['variants']];self.assertEqual(len(models),20)
   for model in models:
    doc=glb_document(site/model['path'],animated=False);self.assertEqual(len(doc['meshes']),1);self.assertEqual(len(doc['images']),3);self.assertNotIn('generator',doc['asset']);self.assertNotIn('extras',doc)
 

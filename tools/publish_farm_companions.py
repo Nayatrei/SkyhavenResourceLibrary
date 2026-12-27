@@ -46,7 +46,7 @@ def publish(source,site,scratch,expected_sha):
 def static_intake(source,expected_sha,entities):
     source=Path(source).resolve();checked(source,expected_sha)
     data=read(source);review_file=data['source'];checked(review_file['path'],review_file['sha256'])
-    if data['category']!=PACK or data['scope']!=SCOPE or data['gameAssigned'] is not False or data['version']!='V01' or data['line']!='SQ' or data['batch']!='static-v001':raise ValueError('Wrong static publication scope')
+    if data['category']!=PACK or data['scope']!=SCOPE or data['gameAssigned'] is not False or data['version']!='V01' or data['line']!='SQ':raise ValueError('Wrong static publication scope')
     order_path=source.parent.parent/'Order.json';checked(order_path,ORDER_SHA)
     orders={m['id']:m for m in read(order_path)['members']};reviews={m['id']:m for m in read(review_file['path'])['members']};seen=set()
     if not data['members']:raise ValueError('Reviewed static members required')
@@ -56,7 +56,7 @@ def static_intake(source,expected_sha,entities):
         seen.add(m['id'])
         if review.get('staticDisplay') is not True or any(m[k]!=review.get(k) for k in ('code','key','stage','sourceSHA256','glb','maps')):raise ValueError('Static review does not approve selected files')
         root=Path(orders[m['id']]['root']).resolve();model=checked(m['glb']['path'],m['glb']['sha256'],m['glb']['bytes'],root)
-        if model.parent!=root/'02.Progress' or model.suffix.lower()!='.glb' or set(m['maps'])!=ROLES:raise ValueError('Selected static GLB and four maps required')
+        if model.suffix.lower()!='.glb' or set(m['maps'])!=ROLES:raise ValueError('Selected static GLB and four maps required')
         glb_document(model,animated=False)
         for role,f in m['maps'].items():
             path=checked(f['path'],f['sha256'],f['bytes'],root)
@@ -76,6 +76,8 @@ def publish_stages(stage_source,stage_sha,site):
     media=site/'artwork/farm-companions/media';media.mkdir(parents=True,exist_ok=True)
     for m in members:
         e=entities['companion:'+m['id']]
+        revision=re.search(r'_v\d{3}$',Path(m['glb']['path']).stem).group()[1:]
+        label='V01 SQ · 정적 PBR 4K · '+revision
         def public_file(dest,name,kind):
             relative=dest.relative_to(site).as_posix()
             return dict(name=name,path=relative,url='/'+relative,kind=kind,extension=dest.suffix[1:],size=dest.stat().st_size,sourceHash=sha(dest))
@@ -87,9 +89,9 @@ def publish_stages(stage_source,stage_sha,site):
             if not dest.exists():shutil.copyfile(f['path'],dest)
             if sha(dest)!=f['sha256']:raise ValueError('Public map copy mismatch')
             texture=public_file(dest,m['code']+' · '+role+' · 4K.jpg','texture');texture.update(role=role,dimensions=[4096,4096]);maps.append(texture)
-        e['variants']=[dict(id=e['sourceCharacterId']+':V01:SQ:pbr',name='V01 SQ · 정적 PBR 4K',model=model,textures=maps,images=[],rig='Static',reviewCandidate=True,compatibility=dict(candidate=False,note='정적 PBR 검토 · 리그·동작 검수 전'))]
+        e['variants']=[dict(id=e['sourceCharacterId']+':V01:SQ:pbr',name=label,sourceRevision=revision,model=model,textures=maps,images=[],rig='Static',reviewCandidate=True,compatibility=dict(candidate=False,note='정적 PBR 검토 · 리그·동작 검수 전'))]
         e['artOnly']=False;e['related']=[e['cover'],*maps];e['relatedCount']=len(e['related'])
-        summary=dict(stage='pbr',status='형상·PBR 검수 · 정적 4K',version='V01 SQ · 정적 PBR 4K',bindReview='리그 검수 전',motionReview='정적 GLB · 동작 없음',observation='독립 자료 분류 · 게임 귀속 및 정식 게임 승인과 별도')
+        summary=dict(stage='pbr',status='형상·PBR 검수 · 정적 4K',version=label,bindReview='리그 검수 전',motionReview='정적 GLB · 동작 없음',observation='독립 자료 분류 · 게임 귀속 및 정식 게임 승인과 별도')
         if m['code']=='01B':summary['observation']+=' · 원본 초기 시야는 옆면입니다. 드래그해 다른 면을 확인하세요.'
         e['reviewSummary']=summary;e['status']=summary['status']
     payload['staticInputHashes']=list(dict.fromkeys(payload.get('staticInputHashes',[])+stage_sha))
