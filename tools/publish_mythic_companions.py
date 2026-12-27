@@ -42,10 +42,12 @@ def static_web_copy(path,media):
     glb_document(target,animated=False)
     return target
 
-def selected_motion_overlay(stage_file,matrix_file):
-    """Resolve only the five explicitly approved motion stages from their verified delivery."""
+def selected_motion_overlay(stage_file,matrix_file,allowed_codes=None):
+    """Resolve a complete authorized group from its verified delivery."""
     stages=read(stage_file);models=read(matrix_file)['models']
-    if set(stages)!=set(models) or set(stages)!={'05A','05B','05C','05D','05E'}:raise ValueError('Exact five motion identities required')
+    groups=[{'05A','05B','05C','05D','05E'}]
+    if allowed_codes:groups.append(set(allowed_codes))
+    if set(stages)!=set(models) or set(stages) not in groups:raise ValueError('Exact five or baseline motion identities required')
     motion={}
     for code,s in stages.items():
         source=models[code];verification=source['verification']
@@ -53,7 +55,7 @@ def selected_motion_overlay(stage_file,matrix_file):
         v=read(verification['path'])
         if s['code']!=code or s['id']!=v['id'] or s['key']!=f"Companions/{s['id']}/V01/SQ" or s['stage']!='motion-review':raise ValueError('Motion identity changed: '+code)
         if s['fbxSha256']!=source['fbx']['sha256'] or v['fbx']!=source['fbx'] or s['videoSha256']!=source['movie']['sha256']:raise ValueError('Motion delivery changed: '+code)
-        if s['bones']!=v['boneCount'] or not s['states'] or len(s['states'])!=len(set(s['states'])) or len(s['states'])!=len(v['clips']) or set(s['states'])!={c['name'] for c in v['clips']}:raise ValueError('Motion review structure changed: '+code)
+        if s['bones']!=v['boneCount'] or not s['states'] or len(s['states'])!=len(set(s['states'])) or len(s['states'])!=len(v['clips']) or set(s['states'])!={c.get('name',c.get('state')) for c in v['clips']}:raise ValueError('Motion review structure changed: '+code)
         if s['maps']!={k:f['sha256'] for k,f in v['maps'].items()} or set(s['maps'])!={'BaseColor','Normal','Metallic','Roughness'}:raise ValueError('Selected motion maps changed: '+code)
         motion[code]=dict(key=s['key'],version=s['version'],fbx=source['fbx'],video=source['movie'],maps=v['maps'],states=s['states'])
     return stages,motion
@@ -66,9 +68,14 @@ def publish(handoff,site,scratch,blender,motion_stage=None,motion_matrix=None):
     if not set(pbr).issubset({'05A','05B','05C','05D','05E'}):raise ValueError('Unapproved PBR identity')
     stages.update({code:row for code,row in pbr.items() if code not in motion})
     if bool(motion_stage)!=bool(motion_matrix):raise ValueError('Both approved motion inputs required')
-    if motion_stage:
-        selected_stages,selected_motion=selected_motion_overlay(motion_stage,motion_matrix)
-        stages.update(selected_stages);motion.update(selected_motion)
+    stage_files=motion_stage if isinstance(motion_stage,list) else [motion_stage] if motion_stage else []
+    matrix_files=motion_matrix if isinstance(motion_matrix,list) else [motion_matrix] if motion_matrix else []
+    if len(stage_files)!=len(matrix_files):raise ValueError('Paired motion inputs required')
+    baseline_codes=set(motion);updated=set()
+    for stage_file,matrix_file in zip(stage_files,matrix_files):
+        selected_stages,selected_motion=selected_motion_overlay(stage_file,matrix_file,baseline_codes)
+        if updated.intersection(selected_motion):raise ValueError('Duplicate motion group')
+        updated.update(selected_motion);stages.update(selected_stages);motion.update(selected_motion)
     previous_path=site/'data/mythic-companions.json'
     previous={e['id']:e for e in read(previous_path)['entities']} if previous_path.exists() else {}
     members=read(handoff/'V01/Order.json')['members']+read(handoff/'V02/Order.json')['members']
@@ -126,7 +133,7 @@ def publish(handoff,site,scratch,blender,motion_stage=None,motion_matrix=None):
         entities.append(dict(id='companion:'+m['id'],sourceCharacterId=m['id'],productionKey=s['key'],name=m['name']+' · '+m['selectedTitle'],category='companions',group='Uncharted Mythic Pets',game='uncharted',libraryScope='uncharted',quality='SQ',productionVersion='V01',status=s['status'],mythicPet=True,reviewCandidate=True,artOnly=not variants,variants=variants,cover=concept,related=related,relatedCount=len(related),reviewSummary=summary,aliases=[code,m['species'],m['selectedTitle'],'신화 펫']))
         print(code,'ready',flush=True)
     payload=dict(schemaVersion=1,entities=entities,counts=dict(total=30,motion=len(motion),static=len(set(pbr)-set(motion))),reviewSourceHash=sha(stage_path),pbrReviewSourceHash=sha(pbr_path) if pbr else None)
-    if motion_stage:payload.update(motionReviewSourceHash=sha(motion_stage),motionMatrixSourceHash=sha(motion_matrix))
+    if stage_files:payload.update(motionReviewSourceHash=sha(stage_files[-1]),motionMatrixSourceHash=sha(matrix_files[-1]),motionReviewSources=[sha(p) for p in stage_files],motionMatrixSources=[sha(p) for p in matrix_files])
     raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
     (site/'data/mythic-companions.json').write_text(raw,encoding='utf-8',newline='\n')
     return dict(count=len(entities),motion=len(motion),revision=hashlib.sha256(raw.encode()).hexdigest())
@@ -134,5 +141,5 @@ def publish(handoff,site,scratch,blender,motion_stage=None,motion_matrix=None):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('handoff','site','scratch','blender'):p.add_argument('--'+name,required=True,type=Path)
-    for name in ('motion-stage','motion-matrix'):p.add_argument('--'+name,type=Path)
+    for name in ('motion-stage','motion-matrix'):p.add_argument('--'+name,type=Path,action='append')
     print(json.dumps(publish(**vars(p.parse_args()))))

@@ -52,3 +52,11 @@ test('private paths, unrelated identities and final promotion are rejected',()=>
   }
   assert.ok(!/[A-Za-z]:[\\/]|credits|billing|\.blend/i.test(JSON.stringify(catalog)));
 });
+test('baseline 24 retain identities and expose reviewed v003 combat sets',()=>{
+  const rows=catalog.entities.filter(r=>r.reviewSummary.version==='v003');
+  assert.equal(rows.length,24);assert.equal(rows.reduce((n,r)=>n+r.reviewSummary.states.length,0),196);
+  assert.equal(rows.filter(r=>r.reviewSummary.states.length===11).length,7);
+  assert.equal(rows.filter(r=>r.reviewSummary.states.length===7).length,17);
+  for(const row of rows){assert.ok(['Attack','HitHeavy','Dash'].every(s=>row.reviewSummary.states.includes(s)));assert.equal(row.variants[0].rig,'Creature');assert.ok(!row.factoryFinal);}
+  assert.equal(catalog.motionReviewSources.length,2);assert.equal(catalog.motionMatrixSources.length,2);
+});
