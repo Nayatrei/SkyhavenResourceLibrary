@@ -225,7 +225,7 @@ async function detail(){
   }else if(selected.sharedPreview){
     content.innerHTML=`<section>${pathRow('공개 GLB SHA',variant.model.sourceHash)}<a href="${esc(variant.model.url)}" download>GLB 열기 ↗</a></section>`;
   }else if(selected.factoryFinal||selected.factoryReview){content.innerHTML=`<p>${esc(selected.factoryReview?reviewLabel(selected):finalLabel(selected))}</p>${selected.variants.map(v=>`<section>${pathRow('모델 SHA',v.model.sourceHash)}<a ${sourceHref(v.model.url,selected.factoryReview)}>${esc(v.model.name)} 다운로드</a><p>${esc(v.compatibility?.note||'현재 파일의 검증 범위 미확인')}</p></section>`).join('')}`;
-  }else content.innerHTML=`<p class="source-note">${selected.artOnly?'공개 모델 연결 대기. 로컬 Prefab 확인은 최종 모델 공개나 실행 검증을 뜻하지 않습니다.':'GameSet 연결과 기존 경로를 보존합니다. 구형·V4·제작 기록도 이 캐릭터에 함께 연결됩니다.'}</p>${fileRows(selected.related,{review:selected.reviewCandidate})}`;
+  }else content.innerHTML=`<p class="source-note">${selected.farmCompanion?'농장 동료의 채택 원화와 검수된 단계별 원본입니다. 게임 귀속·리그·동작 승인과 별도로 관리합니다.':selected.artOnly?'공개 모델 연결 대기. 로컬 Prefab 확인은 최종 모델 공개나 실행 검증을 뜻하지 않습니다.':'GameSet 연결과 기존 경로를 보존합니다. 구형·V4·제작 기록도 이 캐릭터에 함께 연결됩니다.'}</p>${fileRows(selected.related,{review:selected.reviewCandidate})}`;
   if(tab==='sources'&&selected.unity){
     const publicModels=selected.variants.map(v=>v.model.sourceHash).filter(Boolean);
     const installedModels=new Set(selected.unity.models.map(model=>model.sourceHash));
