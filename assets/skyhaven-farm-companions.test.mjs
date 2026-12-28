@@ -43,9 +43,9 @@ test('existing UC pets including11D and AncientEgypt retain their separate catal
  assert.equal(new Set([...payload.entities,...mythic.entities].map(e=>e.id)).size,59);
 });
 
-test('16 reviewed motion variants retain26 static sources,86 named clips and unchanged video bytes',()=>{
- const entries=farmEntities(payload),motion=entries.filter(e=>e.farmMotionReview);assert.equal(motion.length,16);assert.equal(motion.reduce((n,e)=>n+e.reviewSummary.states.length,0),86);
- for(const e of motion){const v=e.variants[0],r=e.reviewSummary;assert.equal(v.rig,'Creature');assert(e.variants.some(v=>v.rig==='Static'));assert.deepEqual(r.states,['Walk','Run','Attack1','Attack2','Attack3',...(['01A','01B','02A','10A','10D','11A'].includes(e.code)?['Fly']:[])]);
+test('25 reviewed motion variants retain26 static sources,134 named clips and unchanged video bytes',()=>{
+ const entries=farmEntities(payload),motion=entries.filter(e=>e.farmMotionReview);assert.equal(motion.length,25);assert.equal(motion.reduce((n,e)=>n+e.reviewSummary.states.length,0),134);
+ for(const e of motion){const v=e.variants[0],r=e.reviewSummary;assert.equal(v.rig,'Creature');assert(e.variants.some(v=>v.rig==='Static'));assert.deepEqual(r.states,['Walk','Run','Attack1','Attack2','Attack3',...(['01A','01B','02A','10A','10D','11A','11D','12A','16C'].includes(e.code)?['Fly']:[])]);
   const video=e.related.find(f=>f.kind==='video');for(const f of [v.model,video]){const b=readFileSync(new URL('..'+f.url,import.meta.url));assert.equal(createHash('sha256').update(b).digest('hex'),f.sourceHash);assert.equal(b.length,f.size);}
   assert.match(farmReviewHTML(e,v),/검수 범위와 원화 대응/);assert(farmReviewHTML(e,v).includes(r.observation));assert.match(farmReviewHTML(e,e.variants[1]),/정적 GLB · 동작 없음/);assert(!farmReviewHTML(e,e.variants[1]).includes('<video'));
  }

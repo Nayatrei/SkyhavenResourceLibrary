@@ -1,4 +1,4 @@
-import {loadFarmCompanions,farmReviewHTML} from './skyhaven-farm-companions.mjs?v=farm-motion16';
+import {loadFarmCompanions,farmReviewHTML} from './skyhaven-farm-companions.mjs?v=farm-motion25';
 import {loadRegisteredCharacters,registeredFileBlob,reviewFileForLink,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=kids-tidebreak';
 import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets4';
 import {loadGriffinCompanions} from './skyhaven-griffin-companions.mjs';

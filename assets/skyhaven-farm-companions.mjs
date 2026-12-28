@@ -14,7 +14,7 @@ export function farmEntities(payload){
       for(const file of [...e.variants.map(v=>v.model),...maps,...videos])if(!/^[a-f0-9]{64}$/.test(file?.sourceHash)||!new RegExp(`^/artwork/farm-companions/media/${file.sourceHash}\\.${file.kind==='model'?'glb':file.kind==='video'?'mp4':'jpg'}$`).test(file.url))throw Error('농장 공개 파일 확인 필요');
       if(maps.some(f=>f.extension!=='jpg'||f.dimensions?.join(',')!=='4096,4096'))throw Error('농장 4K 맵 연결 확인 필요');
       if(motion){
-        const expected=['Walk','Run','Attack1','Attack2','Attack3',...(['01A','01B','02A','10A','10D','11A'].includes(e.code)?['Fly']:[])],r=e.reviewSummary;
+        const expected=['Walk','Run','Attack1','Attack2','Attack3',...(['01A','01B','02A','10A','10D','11A','11D','12A','16C'].includes(e.code)?['Fly']:[])],r=e.reviewSummary;
         if(!e.farmMotionReview||e.variants[0]!==motion||!motion.reviewCandidate||motion.compatibility?.candidate!==false||r?.stage!=='motion-review'||r.states?.join(',')!==expected.join(',')||r.clips?.map(c=>c.name).join(',')!==expected.join(',')||!r.observation||!r.reviewScope||!Number.isInteger(r.bones)||r.bones<1||videos.length!==1||videos[0].extension!=='mp4'||motion.textures?.some((f,i)=>f.url!==maps[i].url)||motion.textures?.length!==4)throw Error('농장 동작 검수 범위 확인 필요');
         motions++;clips+=expected.length;
       }else if(e.farmMotionReview||videos.length||e.reviewSummary.stage!=='pbr')throw Error('농장 정적 검수 상태 확인 필요');

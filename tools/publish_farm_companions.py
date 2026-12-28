@@ -1,4 +1,4 @@
-"""Publish approved standalone Farm concepts or reviewed static stages on the same IDs."""
+"""Publish approved standalone Farm concepts or reviewed stages on the same IDs."""
 import argparse,json,re,shutil
 from pathlib import Path
 from PIL import Image
@@ -116,7 +116,7 @@ def motion_intake(source,expected_sha,entities):
     if review['motionStagePlayback'] is not True or review['gameApproval'] is not False:raise ValueError('Motion review playback scope required')
     order_path=source.parent.parent/'Order.json';checked(order_path,ORDER_SHA);orders={m['id']:m for m in read(order_path)['members']}
     reviews={m['code']:m for m in review['members']};seen=set();total=0
-    if len(data['members'])!=16:raise ValueError('Exact approved16 motion members required')
+    if not data['members'] or len(data['members'])!=len(reviews) or len(review['members'])!=len(reviews) or {m['code'] for m in data['members']}!=set(reviews):raise ValueError('Exact reviewed motion group required')
     for m in data['members']:
         e=entities.get('companion:'+m['id']);v=reviews.get(m['code'],{});static=next((v for v in e.get('variants',[]) if v['rig']=='Static'),None) if e else None
         if not static or m['id'] in seen or m['code']!=e['code'] or m['key']!=e['productionKey'] or m['sourceSHA256']!=e['cover']['originalSourceHash'] or m['staticSHA256']!=static['model']['sourceModelHash'] or m['stage']!='motion' or m['motionVersion']!='v001' or m['fps']!=30:raise ValueError('Motion concept/static identity changed')
@@ -124,7 +124,7 @@ def motion_intake(source,expected_sha,entities):
         if v.get('sourceAndPlaybackVerified') is not True or v.get('embeddedTexturesUnchanged') is not True or v['key']!=m['key'] or v['modelSHA']!=m['glb']['sha256'] or v['movieSHA']!=m['video']['sha256'] or v['states']!=m['states'] or v['observation']!=m['observation'] or v['rigRevision']!=m['rigVersion']:raise ValueError('Selected motion review mismatch')
         root=Path(orders[m['id']]['root']).resolve();checked(v['source']['path'],v['source']['sha256'],root=root);production=read(v['source']['path'])
         if any(production[k]!=m[k] for k in ('id','key','glb','video','states','fps')) or [{k:c[k] for k in m['clips'][0]} for c in production['clips']]!=m['clips']:raise ValueError('Motion delivery changed')
-        states=['Walk','Run','Attack1','Attack2','Attack3']+(['Fly'] if m['code'] in {'01A','01B','02A','10A','10D','11A'} else [])
+        states=['Walk','Run','Attack1','Attack2','Attack3']+(['Fly'] if m['code'] in {'01A','01B','02A','10A','10D','11A','11D','12A','16C'} else [])
         if m['states']!=states or [c['name'] for c in m['clips']]!=states or len(set(states))!=len(states):raise ValueError('Approved animal clip set changed')
         for role in ('glb','video'):
             f=m[role];path=checked(f['path'],f['sha256'],f['bytes'],root)
@@ -132,7 +132,7 @@ def motion_intake(source,expected_sha,entities):
         doc=glb_document(m['glb']['path'],animated=None)
         if len(doc.get('skins',[]))!=1 or len(doc['skins'][0]['joints'])!=v['joints'] or len(doc.get('animations',[]))!=len(states) or {a.get('name') for a in doc['animations']}!=set(states):raise ValueError('Motion skin/clip structure changed')
         total+=len(states)
-    if total!=86 or total!=review['clips'] or sum(c['samples'] for m in data['members'] for c in m['clips'])!=review['perFormatSamples']:raise ValueError('Motion reviewed totals changed')
+    if total!=review['clips'] or sum(c['samples'] for m in data['members'] for c in m['clips'])!=review['perFormatSamples']:raise ValueError('Motion reviewed totals changed')
     return data,review
 
 def publish_motion(motion_source,motion_sha,site):
@@ -155,11 +155,12 @@ def publish_motion(motion_source,motion_sha,site):
         e['variants']=[motion,static];e['farmMotionReview']=True;e['related']=[f for f in e['related'] if f['kind']!='video']+[video];e['relatedCount']=len(e['related'])
         e['reviewSummary']=dict(stage='motion-review',status='동작 검수용 재생 · v001',version='V01 SQ · 동작 v001 · 리그 '+m['rigVersion'],bones=v['joints'],states=m['states'],clips=m['clips'],bindReview='리그 '+m['rigVersion']+' · '+str(v['joints'])+'본 · 게임 적용 검증과 별도',motionReview=v['decision'],reviewScope=review['scope'],observation=m['observation'])
         e['status']=e['reviewSummary']['status']
-    payload['motionInputHash']=motion_sha;payload['counts'].update(motion=16,clips=86)
+    payload['motionInputHashes']=list(dict.fromkeys(payload.get('motionInputHashes',[payload['motionInputHash']] if payload.get('motionInputHash') else [])+[motion_sha]));payload['motionInputHash']=motion_sha
+    current=[e for e in payload['entities'] if e.get('farmMotionReview')];payload['counts'].update(motion=len(current),clips=sum(len(e['reviewSummary']['states']) for e in current))
     raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
     if re.search(r'[A-Za-z]:[\\/]|ReferenceOnly|billing|credits|viewBox|Studio',raw,re.I):raise ValueError('Private motion publication metadata')
     temp=target.with_suffix('.tmp');temp.write_text(raw,encoding='utf-8',newline='\n');temp.replace(target)
-    return dict(updated=16,counts=payload['counts'],revision=sha(target))
+    return dict(updated=len(data['members']),counts=payload['counts'],revision=sha(target))
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
