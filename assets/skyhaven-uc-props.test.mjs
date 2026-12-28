@@ -34,12 +34,21 @@ test('gear filters distinguish staffs and spears while preserving the212 legacy 
   assert(!filterArt(archive,{view:'characters'}).some(i=>i.pack===props.group));
 });
 
-test('sixteen Staff records open the checked two-part model and retain the initial sculpt and original art',()=>{
+test('twelve equipped staves have the requested lengths and preserve earlier models and original art',()=>{
   const staff=JSON.parse(readFileSync(new URL('../data/uc-staff-models.json',import.meta.url)));
   const candidates=filterArt(archive,{view:'weapons',pack:staff.group,type:'staff'});
-  assert.equal(candidates.length,16);
-  assert.equal(staff.entities.length,16);
-  assert.equal(staff.stage,'STATIC_GAME_PBR512_REVIEWED');
+  assert.equal(candidates.length,12);
+  assert.equal(staff.entities.length,12);
+  assert.equal(staff.stage,'WEAPON12_TRIM512');
+  const routes=JSON.parse(readFileSync(new URL('../data/current.json',import.meta.url))).routes;
+  const library='/comfy/skyhaven/api/library';
+  const catalog=JSON.parse(readFileSync(new URL('../'+routes[library],import.meta.url)));
+  const weapons=catalog.entities.filter(e=>e.group===staff.group);
+  assert.deepEqual(weapons.map(e=>e.id).sort(),staff.entities.map(e=>e.id).sort());
+  for(const element of ['Fire','Ice','Lightning','Nature']){
+    assert.equal(routes[library+'/assets/uc-staff%3A'+element+'-B'],undefined);
+    assert.deepEqual(weapons.filter(e=>e.identityId.startsWith(element+'-')).map(e=>e.identityId.at(-1)).sort(),['A','C','D']);
+  }
   assert.equal(new Set(staff.entities.map(e=>e.modelReview.geometryGroup)).size,12);
   const checkedFile=file=>{
     const bytes=readFileSync(new URL('..'+file.url,import.meta.url));
@@ -47,16 +56,17 @@ test('sixteen Staff records open the checked two-part model and retain the initi
     return bytes;
   };
   for(const entity of staff.entities){
-    const [current,initial]=entity.variants;
+    const [current,previous,initial]=entity.variants;
     assert.equal(entity.primaryVariant,current.id);
     assert.equal(current.rig,'Static');
     assert.equal(current.compatibility.candidate,false);
     assert.equal(entity.modelReview.uv,true);
     assert.equal(entity.modelReview.bake,true);
     assert.equal(entity.modelReview.bakeReview,'PASS_WITH_LIMITS');
-    assert(entity.modelReview.shapeScore>=90);
+    assert(entity.priorSplitReview.shapeScore>=90);
     assert.equal(entity.modelReview.bodyFit,false);
-    assert.equal(entity.modelReview.unity,false);
+    assert.equal(entity.modelReview.unity,true);
+    assert.match(entity.modelReview.weaponGuid,/^[a-f0-9]{32}$/);
     assert.equal(entity.modelReview.finalArt,false);
     const card=candidates.find(c=>c.id===entity.id);
     assert.equal(card.previewKind,'model-capture');
@@ -68,12 +78,21 @@ test('sixteen Staff records open the checked two-part model and retain the initi
     checkedFile(art);
     const bytes=checkedFile(current.model);
     const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
-    assert.equal(gltf.meshes.length,2);
-    assert.equal(gltf.materials.length,2);
-    assert.equal(gltf.images.length,8);
+    assert.equal(gltf.meshes.length,1);
+    assert.equal(gltf.materials.length,1);
+    assert.equal(gltf.images.length,4);
     assert(!gltf.skins?.length);
-    assert(gltf.nodes.some(n=>n.name.endsWith('_Head')));
-    assert(gltf.nodes.some(n=>n.name.endsWith('_Pole')));
+    const pos=gltf.accessors[gltf.meshes[0].primitives[0].attributes.POSITION];
+    const factor={A:1.5,C:1.6,D:1.7}[entity.identityId.at(-1)];
+    assert(Math.abs(pos.max[1]-pos.min[1]-factor*entity.modelReview.originalLengthM)<1e-6);
+    assert.equal(entity.modelReview.radialDeltaM,0);
+    const priorBytes=checkedFile(previous.model);
+    const prior=JSON.parse(priorBytes.subarray(20,20+priorBytes.readUInt32LE(12)).toString());
+    assert.equal(prior.meshes.length,2);
+    assert.equal(prior.materials.length,2);
+    assert.equal(prior.images.length,8);
+    assert(prior.nodes.some(n=>n.name.endsWith('_Head')));
+    assert(prior.nodes.some(n=>n.name.endsWith('_Pole')));
     const bin=28+bytes.readUInt32LE(12);
     for(const image of gltf.images){
       const start=bin+(gltf.bufferViews[image.bufferView].byteOffset||0);
