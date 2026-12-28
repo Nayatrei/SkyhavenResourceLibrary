@@ -21,13 +21,13 @@ test('19B uses its approved standing concept and each detail exposes exactly one
 });
 
 test('reviewed static stages expose four 4K maps and no motion or game claim;02A uses only the approvedv002',()=>{
- const models=payload.entities.filter(e=>e.variants.length);assert.equal(models.length,26);assert.equal(payload.counts.artOnly,3);
- assert.deepEqual(models.map(e=>e.code),['01A','01B','02A','03D','04A','04B','05C','06A','06B','07A','07D','08A','09B','10A','10D','11A','11D','12A','13D','15A','16C','18D','19A','19B','19C','19D']);
+ const models=payload.entities.filter(e=>e.variants.length);assert.equal(models.length,29);assert.equal(payload.counts.artOnly,0);
+ assert.deepEqual(models.map(e=>e.code),['01A','01B','02A','03D','04A','04B','05C','06A','06B','07A','07D','08A','09B','10A','10D','11A','11D','12A','13D','15A','16C','17B','17C','18A','18D','19A','19B','19C','19D']);
  for(const e of models){const v=e.variants.find(v=>v.rig==='Static');assert.equal(v.rig,'Static');assert.equal(v.compatibility.candidate,false);assert.equal(v.textures.length,4);assert.match(farmReviewHTML(e,v),/정적 GLB · 동작 없음/);
   for(const f of [v.model,...v.textures]){const bytes=readFileSync(new URL('..'+f.url,import.meta.url));assert.equal(createHash('sha256').update(bytes).digest('hex'),f.sourceHash);assert.equal(bytes.length,f.size);}
  }
  const fixed=payload.entities.find(e=>e.code==='02A');assert.equal(fixed.artOnly,false);assert.equal(fixed.variants.find(v=>v.rig==='Static').sourceRevision,'v002');assert.equal(fixed.variants.find(v=>v.rig==='Static').model.sourceModelHash,'608033c14818593b036ab6bc14e4c19bc870d6b930fbb1407652a9356f8e8dd4');assert.doesNotMatch(JSON.stringify(fixed),/2b27d7698ea02849b6063aa39cf81f51eb8d6ca4381063173e9a6133cf8942ea/);
- assert.match(payload.entities.find(e=>e.code==='01B').staticReviewSummary.observation,/옆면/);assert.deepEqual(payload.entities.filter(e=>e.artOnly).map(e=>e.code),['17B','17C','18A']);
+ assert.match(payload.entities.find(e=>e.code==='01B').staticReviewSummary.observation,/옆면/);assert.deepEqual(payload.entities.filter(e=>e.artOnly).map(e=>e.code),[]);
 });
 
 test('wrong rig,missing4K map,external GLB and static counts fail closed',()=>{
@@ -43,9 +43,9 @@ test('existing UC pets including11D and AncientEgypt retain their separate catal
  assert.equal(new Set([...payload.entities,...mythic.entities].map(e=>e.id)).size,59);
 });
 
-test('25 reviewed motion variants retain26 static sources,134 named clips and unchanged video bytes',()=>{
- const entries=farmEntities(payload),motion=entries.filter(e=>e.farmMotionReview);assert.equal(motion.length,25);assert.equal(motion.reduce((n,e)=>n+e.reviewSummary.states.length,0),134);
- for(const e of motion){const v=e.variants[0],r=e.reviewSummary;assert.equal(v.rig,'Creature');assert(e.variants.some(v=>v.rig==='Static'));assert.deepEqual(r.states,['Walk','Run','Attack1','Attack2','Attack3',...(['01A','01B','02A','10A','10D','11A','11D','12A','16C'].includes(e.code)?['Fly']:[])]);
+test('29 reviewed motion variants retain29 static sources,156 named clips and unchanged video bytes',()=>{
+ const entries=farmEntities(payload),motion=entries.filter(e=>e.farmMotionReview);assert.equal(motion.length,29);assert.equal(motion.reduce((n,e)=>n+e.reviewSummary.states.length,0),156);
+ for(const e of motion){const v=e.variants[0],r=e.reviewSummary;assert.equal(v.rig,'Creature');assert(e.variants.some(v=>v.rig==='Static'));assert.deepEqual(r.states,['Walk','Run','Attack1','Attack2','Attack3',...(['01A','01B','02A','10A','10D','11A','11D','12A','16C','17B','17C'].includes(e.code)?['Fly']:[])]);
   const video=e.related.find(f=>f.kind==='video');for(const f of [v.model,video]){const b=readFileSync(new URL('..'+f.url,import.meta.url));assert.equal(createHash('sha256').update(b).digest('hex'),f.sourceHash);assert.equal(b.length,f.size);}
   assert.match(farmReviewHTML(e,v),/검수 범위와 원화 대응/);assert(farmReviewHTML(e,v).includes(r.observation));assert.match(farmReviewHTML(e,e.variants[1]),/정적 GLB · 동작 없음/);assert(!farmReviewHTML(e,e.variants[1]).includes('<video'));
  }
