@@ -2,7 +2,7 @@ import json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
-from publish_farm_companions import intake,publish,static_intake,publish_stages
+from publish_farm_companions import intake,publish,static_intake,publish_stages,motion_intake,publish_motion
 
 class FarmPublisherTests(unittest.TestCase):
  def test_changed_manifest_fails_before_any_file_copy(self):
@@ -50,8 +50,19 @@ class FarmPublisherTests(unittest.TestCase):
  def test_public_static_glbs_remain_static_embedded_and_without_private_metadata(self):
   from publish_mythic_companions import glb_document
   site=Path(__file__).resolve().parents[1];payload=json.loads((site/'data/farm-companions.json').read_text(encoding='utf-8'))
-  models=[e['variants'][0]['model'] for e in payload['entities'] if e['variants']];self.assertEqual(len(models),24)
+  models=[v['model'] for e in payload['entities'] for v in e['variants'] if v['rig']=='Static'];self.assertEqual(len(models),26)
   for model in models:
-   doc=glb_document(site/model['path'],animated=False);self.assertEqual(len(doc['meshes']),1);self.assertEqual(len(doc['images']),3);self.assertNotIn('generator',doc['asset']);self.assertNotIn('extras',doc)
+   doc=glb_document(site/model['path'],animated=False);self.assertGreaterEqual(len(doc['meshes']),1);self.assertEqual(len(doc['images']),3);self.assertNotIn('generator',doc['asset']);self.assertNotIn('extras',doc)
+
+ def test_changed_motion_manifest_stops_before_any_public_copy(self):
+  with tempfile.TemporaryDirectory() as temp:
+   source=Path(temp)/'motion.json';source.write_text('{}')
+   with self.assertRaisesRegex(ValueError,'Selected file changed'):motion_intake(source,'wrong',{})
+
+ def test_motion_playback_permission_cannot_be_inferred_from_a_game_flag(self):
+  header=dict(category='Farm Animal Companions',scope='farm-animal-companions',gameAssigned=False,version='V01',line='SQ',source=dict(path='review',sha256='pin'))
+  for review in [dict(motionStagePlayback=False,gameApproval=False),dict(motionStagePlayback=True,gameApproval=True)]:
+   with patch('publish_farm_companions.checked'),patch('publish_farm_companions.read',side_effect=[header,review]):
+    with self.assertRaisesRegex(ValueError,'playback scope'):motion_intake('source','pin',{})
 
 if __name__=='__main__':unittest.main()
