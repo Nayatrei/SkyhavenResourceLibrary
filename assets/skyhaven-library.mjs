@@ -1,4 +1,4 @@
-import {loadFarmCompanions} from './skyhaven-farm-companions.mjs?v=farm-static';
+import {loadFarmCompanions,farmReviewHTML} from './skyhaven-farm-companions.mjs?v=farm-motion16';
 import {loadRegisteredCharacters,registeredFileBlob,reviewFileForLink,mergeCharacterSources} from './skyhaven-registered-characters.mjs?v=kids-tidebreak';
 import {loadMythicCompanions,companionReviewHTML} from './skyhaven-mythic-companions.mjs?v=mythic-pets4';
 import {loadGriffinCompanions} from './skyhaven-griffin-companions.mjs';
@@ -44,7 +44,7 @@ async function connectFactory(data){
   const merged=mergeCharacterSources(data,factoryFinals.entities,registered.entities,factoryReviews.entities);
   try{const pets=await loadMythicCompanions(),ids=new Set(pets.map(p=>p.id));for(const pet of pets)detailCache.set(pet.id,pet);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...pets];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
   try{const griffins=await loadGriffinCompanions(),ids=new Set(griffins.map(e=>e.id));for(const entity of griffins)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...griffins];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
-  try{const farm=await loadFarmCompanions(),ids=new Set(farm.map(e=>e.id));farmError='';farmStatus=`Farm Animal Companions · 채택 원화 ${farm.length}개 · 정적 PBR ${farm.filter(e=>e.variants.length).length}개 · 리그·동작 검수 전`;for(const e of farm)detailCache.set(e.id,e);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...farm];}catch(error){farmError=error.message;}
+  try{const farm=await loadFarmCompanions(),ids=new Set(farm.map(e=>e.id));farmError='';farmStatus=`Farm Animal Companions · 채택 원화 ${farm.length}개 · 정적 PBR ${farm.filter(e=>e.variants.some(v=>v.rig==='Static')).length}개 · 동작 검수 ${farm.filter(e=>e.farmMotionReview).length}개 · 게임 승인 전`;for(const e of farm)detailCache.set(e.id,e);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...farm];}catch(error){farmError=error.message;}
   try{const kids=await loadKidsTidebreak(),ids=new Set(kids.map(e=>e.id));kidsError='';for(const entity of kids)detailCache.set(entity.id,entity);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...kids];}catch(error){kidsError=error.message;}
   try{
     const [archive,roster]=await Promise.all([art.load(),catalogCache.read(UNCHARTED_API).catch(()=>null)]);
@@ -185,7 +185,7 @@ async function detail(){
     motionBrowser($('inline-motions'));
     if(!variant.factoryFinal&&!variant.reviewCandidate&&!selected.sharedPreview&&!sourceAvailable()){$('library-viewer').innerHTML=offlineNotice;return;}
     try{
-      const {createViewer}=await import('./skyhaven-viewer.mjs?v=kids-root-follow');if(signal.aborted)return;
+      const {createViewer}=await import('./skyhaven-viewer.mjs?v=farm-native-clips');if(signal.aborted)return;
       const folder={id:'entity',name:selected.name,files:[variant.model,...variant.textures,...(humanoidMotion(variant)?motions:[])]};
       const handle=await createViewer({host:$('library-viewer'),file:variant.model,folder,folders:[folder],signal,assignMotions:variant.factoryFinal||variant.factoryReview&&variant.rig!=='Static'||humanoidMotion(variant),followRoot:!!selected.kidsTidebreak&&variant.previewCamera==='follow-root'});
       if(signal.aborted){handle();return;}viewer=handle;
@@ -204,7 +204,7 @@ async function detail(){
       }
     }catch(error){if(!signal.aborted){content.querySelector('.compatibility-note').textContent=error.message;}}
   }else if(tab==='review'&&(selected.mythicPet||selected.griffinCompanion||selected.farmCompanion)){
-    content.innerHTML=companionReviewHTML(selected);
+    content.innerHTML=selected.farmCompanion?farmReviewHTML(selected,variant):companionReviewHTML(selected);
   }else if(tab==='stages'&&selected.kidsTidebreak){
     content.innerHTML=kidsTidebreakReviewHTML(selected);
   }else if(tab==='captures'){
@@ -225,7 +225,7 @@ async function detail(){
   }else if(selected.sharedPreview){
     content.innerHTML=`<section>${pathRow('공개 GLB SHA',variant.model.sourceHash)}<a href="${esc(variant.model.url)}" download>GLB 열기 ↗</a></section>`;
   }else if(selected.factoryFinal||selected.factoryReview){content.innerHTML=`<p>${esc(selected.factoryReview?reviewLabel(selected):finalLabel(selected))}</p>${selected.variants.map(v=>`<section>${pathRow('모델 SHA',v.model.sourceHash)}<a ${sourceHref(v.model.url,selected.factoryReview)}>${esc(v.model.name)} 다운로드</a><p>${esc(v.compatibility?.note||'현재 파일의 검증 범위 미확인')}</p></section>`).join('')}`;
-  }else content.innerHTML=`<p class="source-note">${selected.farmCompanion?'농장 동료의 채택 원화와 검수된 단계별 원본입니다. 게임 귀속·리그·동작 승인과 별도로 관리합니다.':selected.artOnly?'공개 모델 연결 대기. 로컬 Prefab 확인은 최종 모델 공개나 실행 검증을 뜻하지 않습니다.':'GameSet 연결과 기존 경로를 보존합니다. 구형·V4·제작 기록도 이 캐릭터에 함께 연결됩니다.'}</p>${fileRows(selected.related,{review:selected.reviewCandidate})}`;
+  }else content.innerHTML=`<p class="source-note">${selected.farmCompanion?'농장 동료의 채택 원화와 검수된 단계별 원본입니다. 게임 귀속·리그·동작 승인과 별도로 관리합니다.':selected.artOnly?'공개 모델 연결 대기. 로컬 Prefab 확인은 최종 모델 공개나 실행 검증을 뜻하지 않습니다.':'GameSet 연결과 기존 경로를 보존합니다. 구형·V4·제작 기록도 이 캐릭터에 함께 연결됩니다.'}</p>${fileRows(selected.farmCompanion?[...selected.related,...selected.variants.map(v=>v.model)]:selected.related,{review:selected.reviewCandidate})}`;
   if(tab==='sources'&&selected.unity){
     const publicModels=selected.variants.map(v=>v.model.sourceHash).filter(Boolean);
     const installedModels=new Set(selected.unity.models.map(model=>model.sourceHash));

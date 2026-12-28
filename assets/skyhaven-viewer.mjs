@@ -211,6 +211,7 @@ export async function createViewer({ host, file, folder, folders, signal, charac
   function playClip(index) {
     mixer.stopAllAction();
     const clip=clipList[index];
+    $('viewer-clip').value=clip?String(index):'';
     duration=clip?.duration||0;
     activeAction=duration>0?mixer.clipAction(clip):null;
     if(activeAction){activeAction.setLoop(THREE.LoopRepeat,Infinity);activeAction.reset().play();mixer.update(0);}

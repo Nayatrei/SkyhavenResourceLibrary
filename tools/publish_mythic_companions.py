@@ -17,18 +17,20 @@ def glb_document(p,animated=True):
     length=struct.unpack_from('<I',data,12)[0];doc=json.loads(data[20:20+length])
     if not doc.get('meshes'):raise ValueError('Mesh required')
     if animated and (not doc.get('skins') or not doc.get('animations')):raise ValueError('Skin and motion must survive web export')
-    if not animated and (doc.get('skins') or doc.get('animations')):raise ValueError('PBR stage must remain static')
+    if animated is False and (doc.get('skins') or doc.get('animations')):raise ValueError('PBR stage must remain static')
     if any('uri' in x for key in ('buffers','images') for x in doc.get(key,[])):raise ValueError('External GLB resource')
     if re.search(r'[A-Za-z]:[\\/]|/Users/|/home/',json.dumps(doc)):raise ValueError('Private path in web GLB')
     if animated and re.search(r'[a-fA-F0-9]{8}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{12}',json.dumps(doc)):raise ValueError('Generation identifier in motion web GLB')
     return doc
 
-def review_web_copy(path,media,animated=False):
-    """Remove optional labels/extras while preserving every binary geometry/texture byte."""
+def review_web_copy(path,media,animated=False,preserve_motion_metadata=False):
+    """Preserve BIN bytes; optionally retain reviewed joint names and motion events."""
     raw=Path(path).read_bytes();length=struct.unpack_from('<I',raw,12)[0]
-    doc=glb_document(path,animated=animated)
+    # Inspect structure first; optional private labels are removed below. The output
+    # still passes the full static/motion and public-metadata validation.
+    doc=glb_document(path,animated=None)
     def clean(value):
-        if isinstance(value,dict):return {k:clean(v) for k,v in value.items() if k not in {'name','extras'}}
+        if isinstance(value,dict):return {k:clean(v) for k,v in value.items() if (preserve_motion_metadata or k!='extras') and (k!='name' or preserve_motion_metadata and isinstance(v,str) and not re.search(r'Studio|[A-Za-z]:[\\/]|[a-fA-F0-9]{8}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{12}',v,re.I))}
         if isinstance(value,list):return [clean(v) for v in value]
         return value
     animation_names=[a.get('name','') for a in doc.get('animations',[])]

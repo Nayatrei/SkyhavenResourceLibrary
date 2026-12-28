@@ -48,13 +48,19 @@ def static_intake(source,expected_sha,entities):
     data=read(source);review_file=data['source'];checked(review_file['path'],review_file['sha256'])
     if data['category']!=PACK or data['scope']!=SCOPE or data['gameAssigned'] is not False or data['version']!='V01' or data['line']!='SQ':raise ValueError('Wrong static publication scope')
     order_path=source.parent.parent/'Order.json';checked(order_path,ORDER_SHA)
-    orders={m['id']:m for m in read(order_path)['members']};reviews={m['id']:m for m in read(review_file['path'])['members']};seen=set()
+    orders={m['id']:m for m in read(order_path)['members']};review_doc=read(review_file['path']);reviews={m['id']:m for m in review_doc['members']} if 'members' in review_doc else None;seen=set()
     if not data['members']:raise ValueError('Reviewed static members required')
     for m in data['members']:
-        e=entities.get('companion:'+m['id']);review=reviews.get(m['id'],{})
+        e=entities.get('companion:'+m['id']);review=reviews.get(m['id'],{}) if reviews is not None else None
         if not e or m['id'] in seen or m['code']!=e['code'] or m['key']!=e['productionKey'] or m['stage']!='pbr' or m['sourceSHA256']!=e['cover']['originalSourceHash']:raise ValueError('Static concept identity changed')
         seen.add(m['id'])
-        if review.get('staticDisplay') is not True or any(m[k]!=review.get(k) for k in ('code','key','stage','sourceSHA256','glb','maps')):raise ValueError('Static review does not approve selected files')
+        if review is not None:
+            if review.get('staticDisplay') is not True or any(m[k]!=review.get(k) for k in ('code','key','stage','sourceSHA256','glb','maps')):raise ValueError('Static review does not approve selected files')
+        elif len(data['members'])!=1 or review_doc.get('id')!=m['id'] or review_doc.get('key')!=m['key'] or review_doc.get('selected')!=m['glb'] or not review_doc.get('decision'):raise ValueError('Selected attachment review mismatch')
+        else:
+            m['reviewObservation']=review_doc['decision']
+            revision=re.search(r'(?:^|[-_])(v\d{3})$',data.get('batch',''))
+            if revision:m['reviewRevision']=revision.group(1)
         root=Path(orders[m['id']]['root']).resolve();model=checked(m['glb']['path'],m['glb']['sha256'],m['glb']['bytes'],root)
         if model.suffix.lower()!='.glb' or set(m['maps'])!=ROLES:raise ValueError('Selected static GLB and four maps required')
         glb_document(model,animated=False)
@@ -76,7 +82,8 @@ def publish_stages(stage_source,stage_sha,site):
     media=site/'artwork/farm-companions/media';media.mkdir(parents=True,exist_ok=True)
     for m in members:
         e=entities['companion:'+m['id']]
-        revision=re.search(r'_v\d{3}$',Path(m['glb']['path']).stem).group()[1:]
+        match=re.search(r'_v\d{3}$',Path(m['glb']['path']).stem)
+        revision=match.group()[1:] if match else m.get('reviewRevision','검수 보완본')
         label='V01 SQ · 정적 PBR 4K · '+revision
         def public_file(dest,name,kind):
             relative=dest.relative_to(site).as_posix()
@@ -93,6 +100,7 @@ def publish_stages(stage_source,stage_sha,site):
         e['artOnly']=False;e['related']=[e['cover'],*maps];e['relatedCount']=len(e['related'])
         summary=dict(stage='pbr',status='형상·PBR 검수 · 정적 4K',version=label,bindReview='리그 검수 전',motionReview='정적 GLB · 동작 없음',observation='독립 자료 분류 · 게임 귀속 및 정식 게임 승인과 별도')
         if m['code']=='01B':summary['observation']+=' · 원본 초기 시야는 옆면입니다. 드래그해 다른 면을 확인하세요.'
+        if m.get('reviewObservation'):summary['observation']+=' · '+m['reviewObservation']
         e['reviewSummary']=summary;e['status']=summary['status']
     payload['staticInputHashes']=list(dict.fromkeys(payload.get('staticInputHashes',[])+stage_sha))
     payload['counts'].update(staticPBR=sum(bool(e['variants']) for e in entities.values()),artOnly=sum(e['artOnly'] for e in entities.values()))
@@ -101,13 +109,69 @@ def publish_stages(stage_source,stage_sha,site):
     temp=target.with_suffix('.tmp');temp.write_text(raw,encoding='utf-8',newline='\n');temp.replace(target)
     return dict(updated=len(members),counts=payload['counts'],revision=sha(target))
 
+def motion_intake(source,expected_sha,entities):
+    source=Path(source).resolve();checked(source,expected_sha);data=read(source)
+    if data['category']!=PACK or data['scope']!=SCOPE or data['gameAssigned'] is not False or data['version']!='V01' or data['line']!='SQ':raise ValueError('Wrong motion publication scope')
+    selected=data['source'];checked(selected['path'],selected['sha256']);review=read(selected['path'])
+    if review['motionStagePlayback'] is not True or review['gameApproval'] is not False:raise ValueError('Motion review playback scope required')
+    order_path=source.parent.parent/'Order.json';checked(order_path,ORDER_SHA);orders={m['id']:m for m in read(order_path)['members']}
+    reviews={m['code']:m for m in review['members']};seen=set();total=0
+    if len(data['members'])!=16:raise ValueError('Exact approved16 motion members required')
+    for m in data['members']:
+        e=entities.get('companion:'+m['id']);v=reviews.get(m['code'],{});static=next((v for v in e.get('variants',[]) if v['rig']=='Static'),None) if e else None
+        if not static or m['id'] in seen or m['code']!=e['code'] or m['key']!=e['productionKey'] or m['sourceSHA256']!=e['cover']['originalSourceHash'] or m['staticSHA256']!=static['model']['sourceModelHash'] or m['stage']!='motion' or m['motionVersion']!='v001' or m['fps']!=30:raise ValueError('Motion concept/static identity changed')
+        seen.add(m['id'])
+        if v.get('sourceAndPlaybackVerified') is not True or v.get('embeddedTexturesUnchanged') is not True or v['key']!=m['key'] or v['modelSHA']!=m['glb']['sha256'] or v['movieSHA']!=m['video']['sha256'] or v['states']!=m['states'] or v['observation']!=m['observation'] or v['rigRevision']!=m['rigVersion']:raise ValueError('Selected motion review mismatch')
+        root=Path(orders[m['id']]['root']).resolve();checked(v['source']['path'],v['source']['sha256'],root=root);production=read(v['source']['path'])
+        if any(production[k]!=m[k] for k in ('id','key','glb','video','states','fps')) or [{k:c[k] for k in m['clips'][0]} for c in production['clips']]!=m['clips']:raise ValueError('Motion delivery changed')
+        states=['Walk','Run','Attack1','Attack2','Attack3']+(['Fly'] if m['code'] in {'01A','01B','02A','10A','10D','11A'} else [])
+        if m['states']!=states or [c['name'] for c in m['clips']]!=states or len(set(states))!=len(states):raise ValueError('Approved animal clip set changed')
+        for role in ('glb','video'):
+            f=m[role];path=checked(f['path'],f['sha256'],f['bytes'],root)
+            if path.parent!=root/'05.Delivery' or path.suffix.lower()!=('.glb' if role=='glb' else '.mp4'):raise ValueError('Selected motion/video file required')
+        doc=glb_document(m['glb']['path'],animated=None)
+        if len(doc.get('skins',[]))!=1 or len(doc['skins'][0]['joints'])!=v['joints'] or len(doc.get('animations',[]))!=len(states) or {a.get('name') for a in doc['animations']}!=set(states):raise ValueError('Motion skin/clip structure changed')
+        total+=len(states)
+    if total!=86 or total!=review['clips'] or sum(c['samples'] for m in data['members'] for c in m['clips'])!=review['perFormatSamples']:raise ValueError('Motion reviewed totals changed')
+    return data,review
+
+def publish_motion(motion_source,motion_sha,site):
+    site=Path(site);target=site/'data/farm-companions.json';payload=read(target);entities={e['id']:e for e in payload['entities']}
+    if payload['scope']!=SCOPE or len(entities)!=29 or payload['orderSourceHash']!=ORDER_SHA:raise ValueError('Existing Farm roster required')
+    data,review=motion_intake(motion_source,motion_sha,entities);reviews={v['code']:v for v in review['members']};media=site/'artwork/farm-companions/media'
+    for m in data['members']:
+        e=entities['companion:'+m['id']];static=next(v for v in e['variants'] if v['rig']=='Static');v=reviews[m['code']]
+        if not e.get('staticReviewSummary'):e['staticReviewSummary']=e['reviewSummary']
+        def file(dest,name,kind):
+            relative=dest.relative_to(site).as_posix();return dict(name=name,path=relative,url='/'+relative,kind=kind,extension=dest.suffix[1:],size=dest.stat().st_size,sourceHash=sha(dest))
+        clean=review_web_copy(m['glb']['path'],media,animated=True,preserve_motion_metadata=True);model=file(clean,m['code']+' · '+e['name']+' · 동작 검수 v001.glb','model');model['sourceModelHash']=m['glb']['sha256']
+        original=glb_document(m['glb']['path'],animated=None);web=glb_document(clean,animated=True)
+        if any(original[k]!=web[k] for k in ('nodes','skins','animations')):raise ValueError('Motion nodes/skin/curves changed')
+        dest=media/(m['video']['sha256']+'.mp4')
+        if not dest.exists():shutil.copyfile(m['video']['path'],dest)
+        if sha(dest)!=m['video']['sha256']:raise ValueError('Motion video copy mismatch')
+        video=file(dest,m['code']+' · 원화·3D 비교 v001.mp4','video')
+        motion=dict(id=e['sourceCharacterId']+':V01:SQ:motion:v001',name='동작 검수 v001 · '+str(len(m['states']))+'클립',sourceRevision='v001',model=model,textures=static['textures'],images=[],rig='Creature',reviewCandidate=True,compatibility=dict(candidate=False,note='자체 클립 검수용 재생 · 게임·최종 승인과 별도'))
+        e['variants']=[motion,static];e['farmMotionReview']=True;e['related']=[f for f in e['related'] if f['kind']!='video']+[video];e['relatedCount']=len(e['related'])
+        e['reviewSummary']=dict(stage='motion-review',status='동작 검수용 재생 · v001',version='V01 SQ · 동작 v001 · 리그 '+m['rigVersion'],bones=v['joints'],states=m['states'],clips=m['clips'],bindReview='리그 '+m['rigVersion']+' · '+str(v['joints'])+'본 · 게임 적용 검증과 별도',motionReview=v['decision'],reviewScope=review['scope'],observation=m['observation'])
+        e['status']=e['reviewSummary']['status']
+    payload['motionInputHash']=motion_sha;payload['counts'].update(motion=16,clips=86)
+    raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
+    if re.search(r'[A-Za-z]:[\\/]|ReferenceOnly|billing|credits|viewBox|Studio',raw,re.I):raise ValueError('Private motion publication metadata')
+    temp=target.with_suffix('.tmp');temp.write_text(raw,encoding='utf-8',newline='\n');temp.replace(target)
+    return dict(updated=16,counts=payload['counts'],revision=sha(target))
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--site',required=True)
     for name in ('source','scratch','expected-sha'):p.add_argument('--'+name)
     p.add_argument('--stage-source',action='append',default=[]);p.add_argument('--stage-sha',action='append',default=[])
+    p.add_argument('--motion-source');p.add_argument('--motion-sha')
     args=p.parse_args()
-    if args.stage_source:
+    if args.motion_source:
+        if not args.motion_sha or args.source or args.stage_source:p.error('Choose one approved publication mode')
+        result=publish_motion(args.motion_source,args.motion_sha,args.site)
+    elif args.stage_source:
         if args.source or args.expected_sha or args.scratch:p.error('Choose concept or static stage publication')
         result=publish_stages(args.stage_source,args.stage_sha,args.site)
     else:
