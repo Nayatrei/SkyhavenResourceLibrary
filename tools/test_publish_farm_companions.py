@@ -50,7 +50,7 @@ class FarmPublisherTests(unittest.TestCase):
  def test_public_static_glbs_remain_static_embedded_and_without_private_metadata(self):
   from publish_mythic_companions import glb_document
   site=Path(__file__).resolve().parents[1];payload=json.loads((site/'data/farm-companions.json').read_text(encoding='utf-8'))
-  models=[v['model'] for e in payload['entities'] for v in e['variants'] if v['rig']=='Static'];self.assertEqual(len(models),26)
+  models=[v['model'] for e in payload['entities'] for v in e['variants'] if v['rig']=='Static'];self.assertEqual(len(models),29)
   for model in models:
    doc=glb_document(site/model['path'],animated=False);self.assertGreaterEqual(len(doc['meshes']),1);self.assertEqual(len(doc['images']),3);self.assertNotIn('generator',doc['asset']);self.assertNotIn('extras',doc)
 
@@ -64,5 +64,22 @@ class FarmPublisherTests(unittest.TestCase):
   for review in [dict(motionStagePlayback=False,gameApproval=False),dict(motionStagePlayback=True,gameApproval=True)]:
    with patch('publish_farm_companions.checked'),patch('publish_farm_companions.read',side_effect=[header,review]):
     with self.assertRaisesRegex(ValueError,'playback scope'):motion_intake('source','pin',{})
+
+ def test_static_attachment_packet_cannot_substitute_another_selected_glb(self):
+  m,e,data,_=self.static_fixture();review=dict(code=m['code'],key=m['key'],glb=dict(sha256='different'),stage='staticReview',motionApproved=False,after=dict(animated=0),decision='Reviewed static only')
+  with patch('publish_farm_companions.checked'),patch('publish_farm_companions.read',side_effect=[data,dict(members=[]),dict(members=[review])]):
+   with self.assertRaisesRegex(ValueError,'packet mismatch'):static_intake('V01/Manager/input.json','pin',{'companion:'+m['id']:e})
+
+ def test_peacock_two_mesh_vertex_color_eye_survives_static_and_motion_publication(self):
+  from publish_mythic_companions import glb_document
+  site=Path(__file__).resolve().parents[1];payload=json.loads((site/'data/farm-companions.json').read_text(encoding='utf-8'));e=next(e for e in payload['entities'] if e['code']=='17B');self.assertEqual(len(e['variants']),2)
+  for v in e['variants']:
+   doc=glb_document(site/v['model']['path'],animated=v['rig']=='Creature');self.assertEqual(len(doc['meshes']),2);self.assertEqual(len(doc['materials']),2)
+   primitive=doc['meshes'][1]['primitives'][0];self.assertEqual(primitive['material'],1);self.assertIn('COLOR_0',primitive['attributes']);self.assertIn(doc['accessors'][primitive['attributes']['COLOR_0']]['type'],('VEC3','VEC4'))
+
+ def test_static_bind_attachment_cannot_publish_a_different_model(self):
+  m,e,data,_=self.static_fixture();review=dict(code=m['code'],key=m['key'],glb=dict(sha256='different'),bind=dict(sha256='bind'),skinFBX=dict(sha256='skin'),notes='Static observation')
+  with patch('publish_farm_companions.checked'),patch('publish_farm_companions.read',side_effect=[data,dict(members=[]),dict(decision='Selected static review',members=[review])]):
+   with self.assertRaisesRegex(ValueError,'static bind review mismatch'):static_intake('V01/Manager/input.json','pin',{'companion:'+m['id']:e})
 
 if __name__=='__main__':unittest.main()

@@ -48,14 +48,22 @@ def static_intake(source,expected_sha,entities):
     data=read(source);review_file=data['source'];checked(review_file['path'],review_file['sha256'])
     if data['category']!=PACK or data['scope']!=SCOPE or data['gameAssigned'] is not False or data['version']!='V01' or data['line']!='SQ':raise ValueError('Wrong static publication scope')
     order_path=source.parent.parent/'Order.json';checked(order_path,ORDER_SHA)
-    orders={m['id']:m for m in read(order_path)['members']};review_doc=read(review_file['path']);reviews={m['id']:m for m in review_doc['members']} if 'members' in review_doc else None;seen=set()
+    orders={m['id']:m for m in read(order_path)['members']};review_doc=read(review_file['path']);reviews={m.get('id') or m['key'].split('/')[1]:m for m in review_doc['members']} if 'members' in review_doc else None;seen=set()
     if not data['members']:raise ValueError('Reviewed static members required')
     for m in data['members']:
         e=entities.get('companion:'+m['id']);review=reviews.get(m['id'],{}) if reviews is not None else None
         if not e or m['id'] in seen or m['code']!=e['code'] or m['key']!=e['productionKey'] or m['stage']!='pbr' or m['sourceSHA256']!=e['cover']['originalSourceHash']:raise ValueError('Static concept identity changed')
         seen.add(m['id'])
         if review is not None:
-            if review.get('staticDisplay') is not True or any(m[k]!=review.get(k) for k in ('code','key','stage','sourceSHA256','glb','maps')):raise ValueError('Static review does not approve selected files')
+            if review.get('stage')=='staticReview':
+                if review.get('key')!=m['key'] or review.get('code')!=m['code'] or review.get('glb')!=m['glb'] or review.get('motionApproved') is not False or review.get('after',{}).get('animated')!=0 or not review.get('decision'):raise ValueError('Static attachment packet mismatch')
+                m['reviewObservation']=review['decision']
+            elif review.get('bind') and review.get('skinFBX'):
+                if review.get('key')!=m['key'] or review.get('code')!=m['code'] or review.get('glb')!=m['glb'] or not review_doc.get('decision') or not review.get('notes'):raise ValueError('Selected static bind review mismatch')
+                m['reviewObservation']=review['notes']
+                revision=re.search(r'(?:^|[-_])(v\d{3})$',data.get('batch',''))
+                if revision:m['reviewRevision']=revision.group(1)
+            elif review.get('staticDisplay') is not True or any(m[k]!=review.get(k) for k in ('code','key','stage','sourceSHA256','glb','maps')):raise ValueError('Static review does not approve selected files')
         elif len(data['members'])!=1 or review_doc.get('id')!=m['id'] or review_doc.get('key')!=m['key'] or review_doc.get('selected')!=m['glb'] or not review_doc.get('decision'):raise ValueError('Selected attachment review mismatch')
         else:
             m['reviewObservation']=review_doc['decision']
@@ -124,7 +132,7 @@ def motion_intake(source,expected_sha,entities):
         if v.get('sourceAndPlaybackVerified') is not True or v.get('embeddedTexturesUnchanged') is not True or v['key']!=m['key'] or v['modelSHA']!=m['glb']['sha256'] or v['movieSHA']!=m['video']['sha256'] or v['states']!=m['states'] or v['observation']!=m['observation'] or v['rigRevision']!=m['rigVersion']:raise ValueError('Selected motion review mismatch')
         root=Path(orders[m['id']]['root']).resolve();checked(v['source']['path'],v['source']['sha256'],root=root);production=read(v['source']['path'])
         if any(production[k]!=m[k] for k in ('id','key','glb','video','states','fps')) or [{k:c[k] for k in m['clips'][0]} for c in production['clips']]!=m['clips']:raise ValueError('Motion delivery changed')
-        states=['Walk','Run','Attack1','Attack2','Attack3']+(['Fly'] if m['code'] in {'01A','01B','02A','10A','10D','11A','11D','12A','16C'} else [])
+        states=['Walk','Run','Attack1','Attack2','Attack3']+(['Fly'] if m['code'] in {'01A','01B','02A','10A','10D','11A','11D','12A','16C','17B','17C'} else [])
         if m['states']!=states or [c['name'] for c in m['clips']]!=states or len(set(states))!=len(states):raise ValueError('Approved animal clip set changed')
         for role in ('glb','video'):
             f=m[role];path=checked(f['path'],f['sha256'],f['bytes'],root)
