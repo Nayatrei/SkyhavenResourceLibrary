@@ -39,15 +39,21 @@ PH05_DELTA_SHA = '1062a671bfae65167b91404854e2cd567116d4eae1638f99d6903efb649c82
 IS05_DELTA_SHA = '2047b3c3d77ee829f7fe752331a19a89b65bbf60ab856516a15133adfcbd2eb8'
 
 
-def five_stone_static_review(source, art, expected_sha, include_uv2k):
+IS05_UV2K_DELTA_SHA = '0bc6635fe0ff86bd5a1e105a65715220d0b151dccab57b2da25f9d2436db695b'
+
+
+def five_stone_static_review(source, art, expected_sha):
     folder = source/'Handoff/V01/Skyhaven-Check-20261229'
     actor = art['id']
-    delta_path = folder/f'Five-Stone-Stage-Delta-{actor.replace("FS-", "").replace("-", "")}-20261229.json'
+    is05 = actor == 'FS-IS-05'
+    suffix = '-UV2K' if is05 else ''
+    code = 'IS05' if is05 else 'PH05'
+    delta_path = folder/f'Five-Stone-Stage-Delta-{code}{suffix}-20261229.json'
     if sha(delta_path) != expected_sha:
         raise ValueError(f'Approved {actor} delta changed')
     delta = read(delta_path)
     review = delta['existingReview']
-    if Path(review['path']).resolve() != folder/f'Manager-{actor}-Static-20261229.json' or sha(review['path']) != review['sha256']:
+    if Path(review['path']).resolve() != folder/(f'Manager-{actor}-UV2K-20261229.json' if is05 else f'Manager-{actor}-Static-20261229.json') or sha(review['path']) != review['sha256']:
         raise ValueError(f'Approved {actor} manager review changed')
     row, = delta['targets']
     if row['code'] != art['id'] or row['key'] != art['key'] or row['art'] != art['sha256'] or (source/row['artFile']).resolve() != Path(art['front']).resolve():
@@ -55,18 +61,15 @@ def five_stone_static_review(source, art, expected_sha, include_uv2k):
     def file(item):
         return dict(path=str(source/item['file']), sha256=item['sha256'])
     maps = delta['outputTextures']
-    stages = ['SD', 'pbr', 'uv2k'] if include_uv2k else ['SD', 'pbr']
-    if row['stages'] != stages or (not include_uv2k and (maps or 'uv2k' in row)):
-        raise ValueError(f'{actor} stage set changed')
-    exports = []
-    watch = 'C02 후두 수선본 · 4K PBR 검수 통과'
-    if include_uv2k:
-        if sorted(m['sha256'] for m in maps) != sorted(row['exportedMaps']):
-            raise ValueError(f'{actor} map set changed')
-        exports = [file(row['uv2k']), *(file(item) for item in maps)]
-        watch = 'C01 본체 4K PBR·UV 2K 검수 통과'
+    if row['stages'] != ['SD', 'pbr', 'uv2k'] or sorted(m['sha256'] for m in maps) != sorted(row['exportedMaps'] if 'exportedMaps' in row else row['uv2k']['textures']):
+        raise ValueError(f'{actor} stage or map set changed')
+    if is05:
+        previous = folder/'Five-Stone-Stage-Delta-IS05-20261229.json'
+        if Path(delta['previousStage']['path']).resolve() != previous or delta['previousStage']['sha256'] != IS05_DELTA_SHA or sha(previous) != IS05_DELTA_SHA or read(previous)['targets'][0]['pbr'] != row['pbr']:
+            raise ValueError('FS-IS-05 approved 4K source changed')
     return dict(asset=dict(front=art['front'], sha256=art['sha256']), glb=file(row['pbr']),
-                export=exports, pbrOnly=not include_uv2k, watch=watch)
+                export=[file(row['uv2k']), *(file(item) for item in maps)],
+                watch='C02 후두 수선본 · 4K PBR·UV 2K 검수 통과' if is05 else 'C01 본체 4K PBR·UV 2K 검수 통과')
 
 
 def publish_five_stone(source,site,expected_sha,include_ph05=False,include_is05=False):
@@ -91,12 +94,12 @@ def publish_five_stone(source,site,expected_sha,include_ph05=False,include_is05=
             if r['id'] in reviews or r['decision']!='pass_static_4k' or r['scope']!='static UV 2K only' or read(source/'Review/V01/UV'/r['id']/'Review.json')!=r:raise ValueError('Static review identity changed')
             reviews[r['id']]=r
     if set(reviews)!=FIVE_STONE-{'FS-IS-05','FS-PH-05'}:raise ValueError('Exact8 reviewed static people required')
-    for actor, key, enabled, digest, uv2k in (
-        ('FS-PH-05', 'fiveStonePH05InputHash', include_ph05, PH05_DELTA_SHA, True),
-        ('FS-IS-05', 'fiveStoneIS05InputHash', include_is05, IS05_DELTA_SHA, False),
+    for actor, key, enabled, digest in (
+        ('FS-PH-05', 'fiveStonePH05InputHash', include_ph05, PH05_DELTA_SHA),
+        ('FS-IS-05', 'fiveStoneIS05InputHash', include_is05, IS05_UV2K_DELTA_SHA),
     ):
         if enabled or key in payload:
-            reviews[actor] = five_stone_static_review(source, next(row for row in items if row['id'] == actor), digest, uv2k)
+            reviews[actor] = five_stone_static_review(source, next(row for row in items if row['id'] == actor), digest)
             payload[key] = digest
     # Validate the entire allowlist before making any public copies.
     for row in items:
@@ -108,7 +111,7 @@ def publish_five_stone(source,site,expected_sha,include_ph05=False,include_is05=
         if r['asset']['front']!=row['front'] or r['asset']['sha256']!=row['sha256']:raise ValueError('Reviewed concept changed')
         glb_document(checked(r['glb']),animated=False)
         exports=[f for f in r['export'] if Path(f['path']).suffix.lower() in {'.glb','.png'}]
-        if len(exports) != (0 if r.get('pbrOnly') else 4):raise ValueError('Unexpected Five Stone export set')
+        if len(exports)!=4:raise ValueError('One UV2K model and three maps required')
         for f in exports:
             p=checked(f)
             if p.suffix=='.glb':glb_document(p,animated=False)
@@ -133,10 +136,7 @@ def publish_five_stone(source,site,expected_sha,include_ph05=False,include_is05=
         actor=row['id'];art=file(dict(path=row['front'],sha256=row['sha256']),'image',actor+' · 본체 정면 원화 V01');related=[art];variants=[];stages=[dict(label='본체 정면 원화 · V01',files=[art])]
         if actor in reviews:
             r=reviews[actor]
-            models = [('pbr', r['glb'])]
-            if not r.get('pbrOnly'):
-                models.append(('uv2k', next(f for f in r['export'] if f['path'].endswith('.glb'))))
-            for stage,model in models:
+            for stage,model in [('pbr',r['glb']),('uv2k',next(f for f in r['export'] if f['path'].endswith('.glb')))]:
                 label=STAGES[stage]+' · V01 SQ · '+('4K' if stage=='pbr' else '2K');model=file(model,'model',actor+' · '+stage);maps=[]
                 if stage=='uv2k':
                     for role in ['BaseColor','ORM','Normal']:
