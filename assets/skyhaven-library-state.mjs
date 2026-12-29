@@ -22,7 +22,7 @@ export function assetScope(item) {
     labels.some(label=>/^(?:Celestial[ ]?Cycle|CC-Brand|CC-Product-Screenshots)(?:$| Dynamic Player$)/i.test(label||'')))return 'skyhaven';
   return item.game==='shared'?'purchased':'';
 }
-export const inLibraryScope=(item,scope='all')=>scope==='all'||assetScope(item)===scope||scope==='skyhaven'&&((item.kidsTidebreak&&assetScope(item)==='kids-tidebreak')||(item.farmCompanion&&assetScope(item)==='farm-animal-companions'));
+export const inLibraryScope=(item,scope='all')=>scope==='all'||assetScope(item)===scope||scope==='skyhaven'&&((item.kidsTidebreak===true&&assetScope(item)==='kids-tidebreak')||(item.farmCompanion===true&&assetScope(item)==='farm-animal-companions'));
 export const cleanName=name=>String(name).replace(/^(SK_|SM_|Steampunk_|Bandit_)/,'').replace(/_SD$/,'').replaceAll('_',' ');
 export function matches(value,query){return query.toLocaleLowerCase().trim().split(/\s+/).every(word=>JSON.stringify(value).toLocaleLowerCase().includes(word));}
 export const packInSection=(pack,section)=>(pack.sections||[pack.category]).includes(section);
