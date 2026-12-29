@@ -86,5 +86,6 @@ test('Five Stone keeps10 body identities,8 approved static pairs and2 art-only h
  for(const e of added){assert.equal(e.related.filter(f=>f.kind==='image').length,1);assert(e.variants.every(v=>v.rig==='Static'));if(!e.artOnly)assert.deepEqual(e.variants.map(v=>v.id.split(':').at(-1)),['uv2k','pbr']);}
  for(const query of ['다윗','골리앗'])assert.equal(filterEntities(entries,{scope:'kids-tidebreak',query},'characters').length,1);
  const missing=structuredClone(payload);missing.entities=missing.entities.filter(e=>e.sourceCharacterId!=='FS-IS-01');assert.throws(()=>kidsTidebreakEntities(missing));
+ const swapped=structuredClone(payload);swapped.entities.find(e=>e.sourceCharacterId==='FS-IS-01').sourceCharacterId='FS-PH-01';assert.throws(()=>kidsTidebreakEntities(swapped));
  const wrong=structuredClone(payload);wrong.entities.find(e=>e.sourceCharacterId==='FS-IS-01').sourceCharacterId='FS-IS-09';assert.throws(()=>kidsTidebreakEntities(wrong));
 });

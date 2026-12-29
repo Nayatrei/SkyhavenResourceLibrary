@@ -3,7 +3,7 @@ export function kidsTidebreakEntities(payload){
   if(payload?.schemaVersion!==1||payload.scope!=='kids-tidebreak'||![22,32].includes(payload.entities?.length))throw Error('AncientEgypt 등록 수 확인 필요');
   const ids=new Set();
   for(const e of payload.entities){
-    if(!/^kids-tidebreak:(KT-(IS|EG)-[A-Za-z0-9-]+|FS-(IS|PH)-0[1-5])$/.test(e.id)||ids.has(e.id)||e.game!=='kids-tidebreak'||e.libraryScope!=='kids-tidebreak'||e.category!=='characters'||!e.kidsTidebreak||!e.reviewCandidate||e.factoryFinal||e.productionKey!==`KidsTidebreak/${e.sourceCharacterId}${e.sourceCharacterId.startsWith('FS-')?'/V01/SQ':''}`)throw Error('AncientEgypt 제작 키 확인 필요');
+    if(!/^kids-tidebreak:(KT-(IS|EG)-[A-Za-z0-9-]+|FS-(IS|PH)-0[1-5])$/.test(e.id)||e.id!==`kids-tidebreak:${e.sourceCharacterId}`||ids.has(e.id)||e.game!=='kids-tidebreak'||e.libraryScope!=='kids-tidebreak'||e.category!=='characters'||!e.kidsTidebreak||!e.reviewCandidate||e.factoryFinal||e.productionKey!==`KidsTidebreak/${e.sourceCharacterId}${e.sourceCharacterId.startsWith('FS-')?'/V01/SQ':''}`)throw Error('AncientEgypt 제작 키 확인 필요');
     ids.add(e.id);
     if(!e.stageReview?.length||e.artOnly!==!e.variants.length)throw Error('AncientEgypt 단계 연결 확인 필요');
     for(const f of [...e.related,...e.variants.map(v=>v.model),...e.stageReview.flatMap(s=>s.files)]){
