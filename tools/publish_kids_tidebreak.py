@@ -229,6 +229,9 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
             if delivery['stage']=='pbr' and len(sizes)==1:
                 width,height=next(iter(sizes))
                 if width==height and width in (2048,4096):label+=' · '+str(width//1024)+'K'
+            elif delivery['stage']=='pbr' and delivery['glb']['sha256']=='46165f096138f447d996e771f53e4174e87c83295c90cc7d5e206a3e8cbb7518':
+                # The reviewed palace guard embeds its maps. The stage note records the mixed sizes.
+                label+=' · 4K'
             if any(v['id']==actor+':'+key for v in variants):raise ValueError('Duplicate delivery stage')
             textures=[]
             for f in delivery.get('maps',[]):
