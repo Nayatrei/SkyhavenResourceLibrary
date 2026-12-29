@@ -13,7 +13,7 @@ test('Kids Tidebreak is a separate game scope with20 people and2 independent uni
   assert(libraryScopes.some(([id,label])=>id==='kids-tidebreak'&&label==='AncientEgypt'));
   assert.equal(readState('https://example.test/?scope=kids-tidebreak#characters').scope,'kids-tidebreak');
   assert.equal(filterEntities(entries,{scope:'kids-tidebreak'},'characters').length,22);
-  assert.equal(filterEntities(entries,{scope:'skyhaven'},'characters').length,0);
+  assert.equal(filterEntities(entries,{scope:'skyhaven'},'characters').length,22);
   assert.equal(filterEntities(entries,{scope:'uncharted'},'characters').length,0);
   const people=entries.filter(e=>!e.sourceCharacterId.startsWith('KT-EG-CH-01'));assert.equal(people.length,20);assert.equal(people.filter(e=>e.artOnly).length,1);
   for(const e of people){assert.equal(assetScope(e),'kids-tidebreak');assert.deepEqual(e.cover,e.related[0]);assert.equal(e.related.filter(f=>f.kind==='image').length,2);assert.match(e.related[0].name,/SD 원화 · V03/);assert.ok(e.stageReview.length>=2);}
