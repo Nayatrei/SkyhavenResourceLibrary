@@ -8,14 +8,14 @@ import {libraryScopes,readState,filterEntities,assetScope} from './skyhaven-libr
 import {reviewFileForLink} from './skyhaven-registered-characters.mjs';
 const payload=JSON.parse(readFileSync(new URL('../data/kids-tidebreak.json',import.meta.url),'utf8'));
 
-test('Kids Tidebreak is a separate game scope with20 people and2 independent unit cards',()=>{
+test('AncientEgypt includes30 people and2 units while preserving the legacy20',()=>{
   const entries=kidsTidebreakEntities(payload);
   assert(libraryScopes.some(([id,label])=>id==='kids-tidebreak'&&label==='AncientEgypt'));
   assert.equal(readState('https://example.test/?scope=kids-tidebreak#characters').scope,'kids-tidebreak');
-  assert.equal(filterEntities(entries,{scope:'kids-tidebreak'},'characters').length,22);
-  assert.equal(filterEntities(entries,{scope:'skyhaven'},'characters').length,22);
+  assert.equal(filterEntities(entries,{scope:'kids-tidebreak'},'characters').length,32);
+  assert.equal(filterEntities(entries,{scope:'skyhaven'},'characters').length,32);
   assert.equal(filterEntities(entries,{scope:'uncharted'},'characters').length,0);
-  const people=entries.filter(e=>!e.sourceCharacterId.startsWith('KT-EG-CH-01'));assert.equal(people.length,20);assert.equal(people.filter(e=>e.artOnly).length,1);
+  const people=entries.filter(e=>e.sourceCharacterId.startsWith('KT-')&&!e.sourceCharacterId.startsWith('KT-EG-CH-01'));assert.equal(people.length,20);assert.equal(people.filter(e=>e.artOnly).length,1);
   for(const e of people){assert.equal(assetScope(e),'kids-tidebreak');assert.deepEqual(e.cover,e.related[0]);assert.equal(e.related.filter(f=>f.kind==='image').length,2);assert.match(e.related[0].name,/SD 원화 · V03/);assert.ok(e.stageReview.length>=2);}
   assert.equal(entries.find(e=>e.sourceCharacterId==='KT-EG-11').aliases[3],'A');
   assert(!entries.some(e=>/KT-EG-0[4567]$/.test(e.sourceCharacterId)));
@@ -33,15 +33,15 @@ test('both unit cards share exact drivev002 while retaining independent models a
     assert.match(doc.body.textContent,/30fps/);assert.match(doc.body.textContent,/게임 적용·최종 승인과 구분/);d.window.close();
   }
 });
-test('all221 cumulative files exist and match SHA without local paths or final claims',()=>{
+test('all271 cumulative files exist and match SHA without local paths or final claims',()=>{
   const files=new Map(payload.entities.flatMap(e=>[...e.related,...e.variants.map(v=>v.model),...e.stageReview.flatMap(s=>s.files)]).map(f=>[f.url,f]));
-  assert.equal(files.size,221);
+  assert.equal(files.size,271);
   for(const f of files.values()){const bytes=readFileSync(new URL('..'+f.url,import.meta.url));assert.equal(bytes.length,f.size);assert.equal(createHash('sha256').update(bytes).digest('hex'),f.sourceHash);}
   assert.doesNotMatch(JSON.stringify(payload),/[A-Za-z]:[\\/]|\.blend|billing|credits/);
   assert(payload.entities.every(e=>e.reviewCandidate&&!e.factoryFinal));
 });
 test('nineteen people each retain reviewed 4K PBR and a separate static UV2K bake',()=>{
-  const people=payload.entities.filter(e=>!e.sourceCharacterId.startsWith('KT-EG-CH-01')&&e.variants.length);
+  const people=payload.entities.filter(e=>e.sourceCharacterId.startsWith('KT-')&&!e.sourceCharacterId.startsWith('KT-EG-CH-01')&&e.variants.length);
   assert.deepEqual(people.map(e=>e.sourceCharacterId),['KT-IS-01','KT-IS-02','KT-IS-03','KT-IS-04','KT-IS-05','KT-IS-06','KT-IS-07','KT-IS-08','KT-IS-09','KT-IS-10','KT-EG-01','KT-EG-02','KT-EG-03','KT-EG-11','KT-EG-13','KT-EG-14','KT-EG-08','KT-EG-09','KT-EG-10']);
   for(const e of people){
     assert.equal(e.variants.length,2);assert(e.variants.every(v=>v.rig==='Static'));assert.equal(e.stageReview.length,4);
@@ -69,11 +69,23 @@ test('same-origin art downloads resolve relative media while retaining protected
 
 test('AncientEgypt pack keeps old search and group URLs without changing actor or game identity',()=>{
  const entries=kidsTidebreakEntities(payload);
- for(const query of ['AncientEgypt','Kids Tidebreak','KidsTidebreak'])assert.equal(filterEntities(entries,{scope:'kids-tidebreak',query},'characters').length,22);
+ for(const query of ['AncientEgypt','Kids Tidebreak','KidsTidebreak'])assert.equal(filterEntities(entries,{scope:'kids-tidebreak',query},'characters').length,32);
  for(const group of new Set(entries.map(e=>e.group))){
   assert.match(group,/^AncientEgypt · /);
   const state=readState('https://example.test/?scope=kids-tidebreak&group='+encodeURIComponent(group.replace('AncientEgypt','Kids Tidebreak'))+'#characters');
   assert.equal(state.group,group);assert.equal(filterEntities(entries,state,'characters').length,entries.filter(e=>e.group===group).length);
  }
- for(const e of entries){assert.equal(e.game,'kids-tidebreak');assert.equal(e.productionKey,'KidsTidebreak/'+e.sourceCharacterId);assert.match(kidsTidebreakReviewHTML(e),/제작 단계 · AncientEgypt/);}
+ for(const e of entries){assert.equal(e.game,'kids-tidebreak');assert.equal(e.productionKey,'KidsTidebreak/'+e.sourceCharacterId+(e.sourceCharacterId.startsWith('FS-')?'/V01/SQ':''));assert.match(kidsTidebreakReviewHTML(e),/제작 단계 · AncientEgypt/);}
+});
+
+
+test('Five Stone keeps10 body identities,8 approved static pairs and2 art-only holds',()=>{
+ const entries=kidsTidebreakEntities(payload),added=entries.filter(e=>e.sourceCharacterId.startsWith('FS-'));
+ assert.equal(added.length,10);assert.equal(added.filter(e=>e.artOnly).length,2);
+ assert.deepEqual(added.filter(e=>e.artOnly).map(e=>e.sourceCharacterId).sort(),['FS-IS-05','FS-PH-05']);
+ for(const e of added){assert.equal(e.related.filter(f=>f.kind==='image').length,1);assert(e.variants.every(v=>v.rig==='Static'));if(!e.artOnly)assert.deepEqual(e.variants.map(v=>v.id.split(':').at(-1)),['uv2k','pbr']);}
+ for(const query of ['다윗','골리앗'])assert.equal(filterEntities(entries,{scope:'kids-tidebreak',query},'characters').length,1);
+ const missing=structuredClone(payload);missing.entities=missing.entities.filter(e=>e.sourceCharacterId!=='FS-IS-01');assert.throws(()=>kidsTidebreakEntities(missing));
+ const swapped=structuredClone(payload);swapped.entities.find(e=>e.sourceCharacterId==='FS-IS-01').sourceCharacterId='FS-PH-01';assert.throws(()=>kidsTidebreakEntities(swapped));
+ const wrong=structuredClone(payload);wrong.entities.find(e=>e.sourceCharacterId==='FS-IS-01').sourceCharacterId='FS-IS-09';assert.throws(()=>kidsTidebreakEntities(wrong));
 });

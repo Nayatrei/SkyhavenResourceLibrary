@@ -10,6 +10,102 @@ from publish_mythic_companions import read,sha,glb_document,review_web_copy
 PEOPLE={f'KT-IS-{i:02}' for i in range(1,11)}|{f'KT-EG-{i:02}' for i in (1,2,3,8,9,10,11,12,13,14)}
 UNITS={'KT-EG-CH-01-Horse','KT-EG-CH-01'}
 STAGES={'shape':'형상 검수','pbr':'재질 검수','uv2k':'UV·2K 베이크','motion':'동작 검수'}
+FIVE_STONE={f'FS-{group}-{i:02}' for group in ('IS','PH') for i in range(1,6)}
+
+def public_png_bytes(path):
+    """Keep the exact compressed pixels/colors; remove ancillary provenance."""
+    import struct,zlib
+    raw=Path(path).read_bytes();signature=b'\x89PNG\r\n\x1a\n'
+    if raw[:8]!=signature:raise ValueError('PNG signature required')
+    # Removing EXIF must not change the selected display orientation.
+    with Image.open(path) as image:
+        if image.getexif().get(274,1)!=1:raise ValueError('PNG orientation requires review')
+    kept={b'IHDR',b'PLTE',b'IDAT',b'IEND',b'tRNS',b'gAMA',b'cHRM',b'sRGB',b'iCCP',b'sBIT',b'cICP',b'mDCV',b'cLLI'}
+    result=bytearray(signature);i=8;types=[]
+    while i<len(raw):
+        if i+12>len(raw):raise ValueError('Truncated PNG chunk')
+        n=struct.unpack_from('>I',raw,i)[0];kind=raw[i+4:i+8];end=i+12+n
+        if end>len(raw) or zlib.crc32(raw[i+4:i+8+n])!=struct.unpack_from('>I',raw,i+8+n)[0]:raise ValueError('PNG CRC mismatch')
+        if kind not in kept and not kind[0]&32:raise ValueError('Unknown critical PNG chunk')
+        if kind in kept:result.extend(raw[i:end]);types.append(kind)
+        i=end
+        if kind==b'IEND':break
+    if i!=len(raw) or not types or types[0]!=b'IHDR' or types[-1]!=b'IEND' or b'IDAT' not in types:raise ValueError('PNG structure required')
+    return bytes(result)
+
+def publish_five_stone(source,site,expected_sha):
+    """Append the explicitly approved body roster and static review batches."""
+    source,site=Path(source).resolve(),Path(site).resolve()
+    auth=source/'Handoff/V01/Body-Only-Production-Authorization.json'
+    if expected_sha!='ff088505c2d8eb3a7a18bd756d9a269529a4c9fadddad4e6885e058bcf295d67' or sha(auth)!=expected_sha:raise ValueError('Approved Five Stone authorization changed')
+    items=read(auth)['items']
+    if len(items)!=10 or {x['id'] for x in items}!=FIVE_STONE:raise ValueError('Exact10 Five Stone identities required')
+    target=site/'data/kids-tidebreak.json';payload=read(target)
+    previous={e['sourceCharacterId']:e for e in payload['entities']}
+    if set(previous)-FIVE_STONE!=PEOPLE|UNITS:raise ValueError('Existing22 identities required')
+    def checked(f):
+        p=Path(f['path']).resolve()
+        if not p.is_relative_to(source) or sha(p)!=f['sha256'] or ('bytes'in f and p.stat().st_size!=f['bytes']):raise ValueError('Selected Five Stone file changed')
+        return p
+    reviews={}
+    for name,digest in [('Batch-01.json','71ea086c6012d30389f4730cff0ce1e7cce85ad5125b1b73e8443efe60567bf1'),('Batch-02.json','6d1d9fc538a9eeb9454234f595d3a1293f3669611824d4639e721b0ed6ac28ff')]:
+        p=source/'Review/V01/UV'/name
+        if sha(p)!=digest:raise ValueError('Approved static batch changed')
+        for r in read(p):
+            if r['id'] in reviews or r['decision']!='pass_static_4k' or r['scope']!='static UV 2K only' or read(source/'Review/V01/UV'/r['id']/'Review.json')!=r:raise ValueError('Static review identity changed')
+            reviews[r['id']]=r
+    if set(reviews)!=FIVE_STONE-{'FS-IS-05','FS-PH-05'}:raise ValueError('Exact8 reviewed static people required')
+    # Validate the entire allowlist before making any public copies.
+    for row in items:
+        actor=row['id']
+        if row['key']!=f'KidsTidebreak/{actor}/V01/SQ':raise ValueError('Five Stone production key changed')
+        checked(dict(path=row['front'],sha256=row['sha256']))
+        if actor not in reviews:continue
+        r=reviews[actor]
+        if r['asset']['front']!=row['front'] or r['asset']['sha256']!=row['sha256']:raise ValueError('Reviewed concept changed')
+        glb_document(checked(r['glb']),animated=False)
+        exports=[f for f in r['export'] if Path(f['path']).suffix.lower() in {'.glb','.png'}]
+        if len(exports)!=4:raise ValueError('One UV2K model and three maps required')
+        for f in exports:
+            p=checked(f)
+            if p.suffix=='.glb':glb_document(p,animated=False)
+            else:
+                with Image.open(p) as image:
+                    if image.size!=(2048,2048) or image.format!='PNG':raise ValueError('UV2K PNG required')
+    media=site/'artwork/kids-tidebreak/media';media.mkdir(parents=True,exist_ok=True)
+    def file(f,kind,name):
+        p=checked(f)
+        if kind=='model':dest=review_web_copy(p,media,False)
+        else:
+            raw=public_png_bytes(p)
+            import hashlib
+            dest=media/(hashlib.sha256(raw).hexdigest()+'.png')
+            if not dest.exists():dest.write_bytes(raw)
+        result=dict(name=name+dest.suffix,path=dest.relative_to(site).as_posix(),url='/'+dest.relative_to(site).as_posix(),sourceHash=sha(dest),size=dest.stat().st_size,kind=kind,extension=dest.suffix[1:])
+        if kind=='model':result['sourceModelHash']=f['sha256']
+        else:result['originalSourceHash']=f['sha256']
+        return result
+    entities=[e for e in payload['entities'] if e['sourceCharacterId'] not in FIVE_STONE]
+    for row in items:
+        actor=row['id'];art=file(dict(path=row['front'],sha256=row['sha256']),'image',actor+' · 본체 정면 원화 V01');related=[art];variants=[];stages=[dict(label='본체 정면 원화 · V01',files=[art])]
+        if actor in reviews:
+            r=reviews[actor]
+            for stage,model in [('pbr',r['glb']),('uv2k',next(f for f in r['export'] if f['path'].endswith('.glb')))]:
+                label=STAGES[stage]+' · V01 SQ · '+('4K' if stage=='pbr' else '2K');model=file(model,'model',actor+' · '+stage);maps=[]
+                if stage=='uv2k':
+                    for role in ['BaseColor','ORM','Normal']:
+                        f=next(f for f in r['export'] if role in Path(f['path']).name and f['path'].endswith('.png'));t=file(f,'texture',actor+' · '+role);t.update(mapType=role,dimensions=[2048,2048]);maps.append(t)
+                v=dict(id=actor+':V01:SQ:'+stage,name=label,model=model,textures=maps,images=[],rig='Static',reviewCandidate=True,compatibility=dict(candidate=False,note='본체 정적 검토 공개 · 리그·게임 적용·최종 승인 전'))
+                variants.insert(0,v);related.extend(maps);stages.append(dict(label=label,variantId=v['id'],files=[model,*maps],note=r['watch']+' · 정적 검수 한정 · 리그·게임 적용·최종 승인 전'))
+        else:stages.append(dict(label='후두 보완 검수 대기' if actor=='FS-IS-05' else '4K 원본 재개방·2K 검수 대기',files=[],note='원화만 공개 · 모델 검수 통과 후 같은 카드에 연결'))
+        e=dict(id='kids-tidebreak:'+actor,sourceCharacterId=actor,productionKey=row['key'],name=row['name'],group='AncientEgypt · Five Stone · '+('이스라엘' if actor.startswith('FS-IS') else '블레셋'),game='kids-tidebreak',libraryScope='kids-tidebreak',category='characters',kidsTidebreak=True,reviewCandidate=True,artOnly=not variants,status=stages[-1]['label'],cover=art,related=related,relatedCount=len(related),variants=variants,aliases=[actor,row['name'],'Five Stone','AncientEgypt','Kids Tidebreak','KidsTidebreak'],stageReview=stages)
+        if actor in previous and not {v['id'] for v in previous[actor]['variants']}.issubset({v['id'] for v in variants}):raise ValueError('Five Stone update cannot remove later stages')
+        entities.append(e)
+    payload.update(entities=entities,counts=dict(total=32,people=30,units=2),fiveStoneInputHash=expected_sha)
+    raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
+    if re.search(r'[A-Za-z]:[\\/]|\.blend|billing|credits|token',raw,re.I):raise ValueError('Private Five Stone metadata')
+    target.write_text(raw,encoding='utf-8',newline='\n')
+    return dict(count=32,revision=sha(target))
 def map_type(f):
     types={'basecolor':'BaseColor','albedo':'BaseColor','normal':'Normal','roughness':'Roughness','metallic':'Metallic','orm':'ORM'}
     match=re.search(r'(?:^|[-_])(basecolor|albedo|normal|roughness|metallic|orm)\.[^.]+$',Path(f['file']).name,re.I)
@@ -27,7 +123,8 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
     if len(people)!=20 or {r['id'] for r in people}!=PEOPLE or len(units)!=2 or {r['id'] for r in units}!=UNITS:raise ValueError('Exact22 approved identities required')
     if set(motion['members'])!=UNITS or motion['version']!='v002' or motion['clip']!='Animation' or len(motion['steps'])!=7:raise ValueError('Approved drive set changed')
     previous_path=site/'data/kids-tidebreak.json'
-    previous={e['sourceCharacterId']:e for e in read(previous_path)['entities']} if previous_path.exists() else {}
+    previous_payload=read(previous_path) if previous_path.exists() else {}
+    previous={e['sourceCharacterId']:e for e in previous_payload.get('entities',[])}
     def checked(f):
         path=(source/f['file']).resolve()
         if not path.is_relative_to(source) or path.suffix.lower() not in {'.png','.jpg','.jpeg','.glb','.mp4'}:raise ValueError('Unapproved file boundary')
@@ -101,15 +198,21 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
         variants[1]['previewCamera']='follow-root'
         stages=[dict(label='원화 · '+row['art']['version'],files=[art]),dict(label='독립 모델',variantId=variants[0]['id'],files=[model,*maps]),dict(label='연결 주행 · v002',variantId=variants[1]['id'],files=[reference,drive,video],steps=motion['steps'],note=motion['note'],seconds=motion['seconds'])]
         entities.append(entity(row,art,[art,*maps,reference,video],variants,stages))
-    payload=dict(schemaVersion=1,scope='kids-tidebreak',reviewId=data['reviewId'],sourceInputHash=expected_sha,entities=entities,counts=dict(total=22,people=20,units=2))
+    extra=[e for actor,e in previous.items() if actor in FIVE_STONE]
+    entities.extend(extra)
+    payload=dict(schemaVersion=1,scope='kids-tidebreak',reviewId=data['reviewId'],sourceInputHash=expected_sha,entities=entities,counts=dict(total=len(entities),people=20+len(extra),units=2))
+    if extra and previous_payload.get('fiveStoneInputHash'):payload['fiveStoneInputHash']=previous_payload['fiveStoneInputHash']
     raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
     if re.search(r'[A-Za-z]:[\\/]|\.blend|/Users/|/home/|billing|credits',raw,re.I):raise ValueError('Private publication metadata')
     (site/'data').mkdir(parents=True,exist_ok=True)
     (site/'data/kids-tidebreak.json').write_text(raw,encoding='utf-8',newline='\n')
-    return dict(count=22,media=len(list(media.iterdir())),revision=sha(site/'data/kids-tidebreak.json'))
+    return dict(count=len(entities),media=len(list(media.iterdir())),revision=sha(site/'data/kids-tidebreak.json'))
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ['source','site','expected-sha']:p.add_argument('--'+name,required=True)
     p.add_argument('--input-name',default='Stage-Input.json')
-    print(json.dumps(publish(**vars(p.parse_args()))))
+    p.add_argument('--five-stone',action='store_true')
+    args=vars(p.parse_args());five=args.pop('five_stone')
+    if five:args.pop('input_name')
+    print(json.dumps((publish_five_stone if five else publish)(**args)))

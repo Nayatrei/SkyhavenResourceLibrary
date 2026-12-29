@@ -1,15 +1,17 @@
 import {escapeHTML as esc} from './skyhaven-command.mjs';
 export function kidsTidebreakEntities(payload){
-  if(payload?.schemaVersion!==1||payload.scope!=='kids-tidebreak'||payload.entities?.length!==22)throw Error('AncientEgypt22건 등록 확인 필요');
+  if(payload?.schemaVersion!==1||payload.scope!=='kids-tidebreak'||![22,32].includes(payload.entities?.length))throw Error('AncientEgypt 등록 수 확인 필요');
   const ids=new Set();
   for(const e of payload.entities){
-    if(!/^kids-tidebreak:KT-(IS|EG)-[A-Za-z0-9-]+$/.test(e.id)||ids.has(e.id)||e.game!=='kids-tidebreak'||e.libraryScope!=='kids-tidebreak'||e.category!=='characters'||!e.kidsTidebreak||!e.reviewCandidate||e.factoryFinal||e.productionKey!==`KidsTidebreak/${e.sourceCharacterId}`)throw Error('AncientEgypt 제작 키 확인 필요');
+    if(!/^kids-tidebreak:(KT-(IS|EG)-[A-Za-z0-9-]+|FS-(IS|PH)-0[1-5])$/.test(e.id)||e.id!==`kids-tidebreak:${e.sourceCharacterId}`||ids.has(e.id)||e.game!=='kids-tidebreak'||e.libraryScope!=='kids-tidebreak'||e.category!=='characters'||!e.kidsTidebreak||!e.reviewCandidate||e.factoryFinal||e.productionKey!==`KidsTidebreak/${e.sourceCharacterId}${e.sourceCharacterId.startsWith('FS-')?'/V01/SQ':''}`)throw Error('AncientEgypt 제작 키 확인 필요');
     ids.add(e.id);
     if(!e.stageReview?.length||e.artOnly!==!e.variants.length)throw Error('AncientEgypt 단계 연결 확인 필요');
     for(const f of [...e.related,...e.variants.map(v=>v.model),...e.stageReview.flatMap(s=>s.files)]){
       if(!/^[a-f0-9]{64}$/.test(f.sourceHash)||!new RegExp(`^/artwork/kids-tidebreak/media/${f.sourceHash}\\.(png|jpg|jpeg|glb|mp4)$`).test(f.url))throw Error('AncientEgypt 공개 파일 확인 필요');
     }
   }
+  const expected=new Set([...Array.from({length:10},(_,i)=>`KT-IS-${String(i+1).padStart(2,'0')}`),...[1,2,3,8,9,10,11,12,13,14].map(i=>`KT-EG-${String(i).padStart(2,'0')}`),'KT-EG-CH-01','KT-EG-CH-01-Horse',...(payload.entities.length===32?['IS','PH'].flatMap(g=>Array.from({length:5},(_,i)=>`FS-${g}-0${i+1}`)):[])]);
+  if(payload.entities.some(e=>!expected.has(e.sourceCharacterId))||expected.size!==ids.size)throw Error('AncientEgypt 승인 인물 누락 확인 필요');
   return payload.entities;
 }
 export async function loadKidsTidebreak(){
