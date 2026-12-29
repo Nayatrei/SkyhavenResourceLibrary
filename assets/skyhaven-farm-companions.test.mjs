@@ -11,7 +11,9 @@ test('29 standalone selected farm concepts have a separate scope and stable prod
  assert(libraryScopes.some(([id,label])=>id==='farm-animal-companions'&&label==='Farm Animal Companions'));
  assert.equal(readState('https://example.test/?scope=farm-animal-companions#companions').scope,'farm-animal-companions');
  assert.equal(filterEntities(entries,{scope:'farm-animal-companions'},'companions').length,29);
- for(const scope of ['uncharted','skyhaven','kids-tidebreak'])assert.equal(filterEntities(entries,{scope},'companions').length,0);
+ assert.equal(filterEntities(entries,{scope:'skyhaven'},'companions').length,29);
+ assert.equal(filterEntities(entries,{scope:'all'},'companions').length,29);
+ for(const scope of ['uncharted','kids-tidebreak'])assert.equal(filterEntities(entries,{scope},'companions').length,0);
  for(const e of entries){assert(!('game'in e));assert.equal(e.productionKey,`Companions/${e.sourceCharacterId}/V01/SQ`);assert.equal(e.variants.length,e.artOnly?0:e.farmMotionReview?2:1);assert.match(farmReviewHTML(e),e.artOnly?/모델·동작 공개 전/:/검수/);}
 });
 test('19B uses its approved standing concept and each detail exposes exactly one public image',()=>{
