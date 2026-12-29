@@ -1,5 +1,6 @@
 """Publish the approved Kids Tidebreak stage input to the existing library cards."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -124,7 +125,6 @@ def publish_five_stone(source,site,expected_sha,include_ph05=False,include_is05=
         if kind=='model':dest=review_web_copy(p,media,False)
         else:
             raw=public_png_bytes(p)
-            import hashlib
             dest=media/(hashlib.sha256(raw).hexdigest()+'.png')
             if not dest.exists():dest.write_bytes(raw)
         result=dict(name=name+dest.suffix,path=dest.relative_to(site).as_posix(),url='/'+dest.relative_to(site).as_posix(),sourceHash=sha(dest),size=dest.stat().st_size,kind=kind,extension=dest.suffix[1:])
@@ -202,13 +202,24 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
     doc=glb_document(checked(motion['glb']))
     if [a['name'] for a in doc['animations']]!=[motion['clip']]:raise ValueError('Selected drive clip changed')
     media=site/'artwork/kids-tidebreak/media';media.mkdir(parents=True,exist_ok=True)
-    def file(f,kind,name,animated=False):
-        original=checked(f);target=review_web_copy(original,media,animated) if kind=='model' else media/(f['sha256']+original.suffix.lower())
-        if not target.exists():shutil.copyfile(original,target)
+    def file(f,kind,name,animated=False,sanitize_png=False):
+        original=checked(f)
+        expected=f['sha256']
+        if kind=='model':
+            target=review_web_copy(original,media,animated)
+        elif sanitize_png:
+            raw=public_png_bytes(original)
+            expected=hashlib.sha256(raw).hexdigest()
+            target=media/(expected+'.png')
+            if not target.exists():target.write_bytes(raw)
+        else:
+            target=media/(expected+original.suffix.lower())
+            if not target.exists():shutil.copyfile(original,target)
         digest=sha(target)
-        if kind!='model' and digest!=f['sha256']:raise ValueError('Published copy mismatch')
+        if kind!='model' and digest!=expected:raise ValueError('Published copy mismatch')
         result=dict(name=Path(name).stem+target.suffix.lower(),path=target.relative_to(site).as_posix(),url='/'+target.relative_to(site).as_posix(),sourceHash=digest,kind=kind,extension=target.suffix[1:],size=target.stat().st_size)
         if kind=='model':result['sourceModelHash']=f['sha256']
+        elif sanitize_png:result['originalSourceHash']=f['sha256']
         return result
     drive=file(motion['glb'],'model','연결 주행 · v002.glb',True)
     video=file(motion['video'],'video','연결 주행 · 30fps.mp4')
@@ -236,7 +247,9 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
             textures=[]
             for f in delivery.get('maps',[]):
                 role=map_type(f)
-                texture=file(f,'texture',actor+' · '+role+Path(f['file']).suffix);texture['mapType']=role;texture['dimensions']=list(map_sizes[f['sha256']]);textures.append(texture)
+                texture=file(f,'texture',actor+' · '+role+Path(f['file']).suffix,
+                             sanitize_png=actor=='KT-EG-12' and delivery['stage']=='uv2k')
+                texture['mapType']=role;texture['dimensions']=list(map_sizes[f['sha256']]);textures.append(texture)
             files=[model,*textures]
             if delivery.get('video'):files.append(file(delivery['video'],'video',actor+' · '+key+'.mp4'))
             variants.insert(0,variant(actor,key,label,model,delivery['stage']=='motion'));related.extend(files[1:]);stages.append(dict(label=label,variantId=actor+':'+key,files=files,note=delivery.get('note','')))

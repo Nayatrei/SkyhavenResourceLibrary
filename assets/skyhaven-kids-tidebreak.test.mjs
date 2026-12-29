@@ -33,9 +33,9 @@ test('both unit cards share exact drivev002 while retaining independent models a
     assert.match(doc.body.textContent,/30fps/);assert.match(doc.body.textContent,/게임 적용·최종 승인과 구분/);d.window.close();
   }
 });
-test('all282 cumulative files exist and match SHA without local paths or final claims',()=>{
+test('all286 cumulative files exist and match SHA without local paths or final claims',()=>{
   const files=new Map(payload.entities.flatMap(e=>[...e.related,...e.variants.map(v=>v.model),...e.stageReview.flatMap(s=>s.files)]).map(f=>[f.url,f]));
-  assert.equal(files.size,282);
+  assert.equal(files.size,286);
   for(const f of files.values()){const bytes=readFileSync(new URL('..'+f.url,import.meta.url));assert.equal(bytes.length,f.size);assert.equal(createHash('sha256').update(bytes).digest('hex'),f.sourceHash);}
   assert.doesNotMatch(JSON.stringify(payload),/[A-Za-z]:[\\/]|\.blend|billing|credits/);
   assert(payload.entities.every(e=>e.reviewCandidate&&!e.factoryFinal));
@@ -53,11 +53,14 @@ test('nineteen people each retain reviewed 4K PBR and a separate static UV2K bak
     assert.equal(e.variants[0].previewCamera,undefined);assert.ok(!e.factoryFinal);
   }
   const guard=payload.entities.find(e=>e.sourceCharacterId==='KT-EG-12');
-  assert.deepEqual(guard.variants.map(v=>[v.id,v.rig]),[['KT-EG-12:V03:SQ:pbr','Static']]);
-  assert.match(guard.variants[0].name,/ · 4K$/);
-  assert.equal(guard.variants[0].model.sourceModelHash,'46165f096138f447d996e771f53e4174e87c83295c90cc7d5e206a3e8cbb7518');
-  assert.deepEqual(guard.variants[0].textures,[]);
-  assert.match(guard.stageReview.at(-1).note,/512px.*이음/);
+  assert.deepEqual(guard.variants.map(v=>[v.id,v.rig]),[['KT-EG-12:V03:SQ:uv2k','Static'],['KT-EG-12:V03:SQ:pbr','Static']]);
+  assert.match(guard.variants[1].name,/ · 4K$/);
+  assert.equal(guard.variants[1].model.sourceModelHash,'46165f096138f447d996e771f53e4174e87c83295c90cc7d5e206a3e8cbb7518');
+  assert.equal(guard.variants[0].model.sourceModelHash,'4e4e33edf937a2eec8cfa0f7eac9c69a3770248dba123012b888067feab8f425');
+  assert.match(guard.stageReview.find(s=>s.variantId===guard.variants[1].id).note,/512px.*이음/);
+  const maps=guard.stageReview.at(-1).files.filter(f=>f.kind==='texture');
+  assert.deepEqual(maps.map(f=>f.mapType),['BaseColor','ORM','Normal']);
+  for(const f of maps){assert.deepEqual(f.dimensions,[2048,2048]);assert.notEqual(f.sourceHash,f.originalSourceHash);}
 });
 test('wrong scope, duplicate identity, private media and final promotion cannot enter the game',()=>{
   for(const mutate of [p=>p.entities[0].game='skyhaven',p=>p.entities[1]=p.entities[0],p=>p.entities[0].related[0].url='file:///K:/private.png',p=>p.entities[0].factoryFinal=true]){const copy=structuredClone(payload);mutate(copy);assert.throws(()=>kidsTidebreakEntities(copy));}
