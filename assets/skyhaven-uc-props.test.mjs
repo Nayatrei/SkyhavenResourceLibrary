@@ -34,22 +34,87 @@ test('gear filters distinguish staffs and spears while preserving the212 legacy 
   assert(!filterArt(archive,{view:'characters'}).some(i=>i.pack===props.group));
 });
 
-test('direct Staff candidates expose sixteen real models without claiming UV or bake approval',()=>{
+test('twelve equipped staves have the requested lengths and preserve earlier models and original art',()=>{
   const staff=JSON.parse(readFileSync(new URL('../data/uc-staff-models.json',import.meta.url)));
   const candidates=filterArt(archive,{view:'weapons',pack:staff.group,type:'staff'});
-  assert.equal(candidates.length,16);
+  assert.equal(candidates.length,12);
+  assert.equal(staff.entities.length,12);
+  assert.equal(staff.stage,'WEAPON12_TRIM512');
+  const routes=JSON.parse(readFileSync(new URL('../data/current.json',import.meta.url))).routes;
+  const library='/comfy/skyhaven/api/library';
+  const catalog=JSON.parse(readFileSync(new URL('../'+routes[library],import.meta.url)));
+  const weapons=catalog.entities.filter(e=>e.group===staff.group);
+  assert.deepEqual(weapons.map(e=>e.id).sort(),staff.entities.map(e=>e.id).sort());
+  for(const element of ['Fire','Ice','Lightning','Nature']){
+    assert.equal(routes[library+'/assets/uc-staff%3A'+element+'-B'],undefined);
+    assert.deepEqual(weapons.filter(e=>e.identityId.startsWith(element+'-')).map(e=>e.identityId.at(-1)).sort(),['A','C','D']);
+  }
+  assert.equal(new Set(staff.entities.map(e=>e.modelReview.geometryGroup)).size,12);
+  const checkedFile=file=>{
+    const bytes=readFileSync(new URL('..'+file.url,import.meta.url));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),file.sourceHash);
+    return bytes;
+  };
   for(const entity of staff.entities){
-    assert.equal(entity.modelReview.uv,false);
-    assert.equal(entity.modelReview.bake,false);
+    const [current,previous,initial]=entity.variants;
+    assert.equal(entity.primaryVariant,current.id);
+    assert.equal(current.rig,'Static');
+    assert.equal(current.compatibility.candidate,false);
+    assert.equal(entity.modelReview.uv,true);
+    assert.equal(entity.modelReview.bake,true);
+    assert.equal(entity.modelReview.bakeReview,'PASS_WITH_LIMITS');
+    assert(entity.priorSplitReview.shapeScore>=90);
     assert.equal(entity.modelReview.bodyFit,false);
-    assert.equal(entity.variants[0].textures.length,0);
-    const model=entity.variants[0].model;
-    const bytes=readFileSync(new URL('..'+model.url,import.meta.url));
-    assert.equal(createHash('sha256').update(bytes).digest('hex'),model.sourceHash);
+    assert.equal(entity.modelReview.unity,true);
+    assert.match(entity.modelReview.weaponGuid,/^[a-f0-9]{32}$/);
+    assert.equal(entity.modelReview.finalArt,false);
+    const card=candidates.find(c=>c.id===entity.id);
+    assert.equal(card.previewKind,'model-capture');
+    assert.equal(card.original.sourceHash,entity.cover.sourceHash);
+    assert.notEqual(card.approvalKind,'accepted');
+    checkedFile(card.original);
+    const art=entity.related.find(item=>item.name.startsWith('원화 ·'));
+    assert.notEqual(art.sourceHash,card.original.sourceHash);
+    checkedFile(art);
+    const bytes=checkedFile(current.model);
     const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
     assert.equal(gltf.meshes.length,1);
-    assert.equal(gltf.images?.length||0,0);
-    assert.equal(gltf.meshes[0].primitives.reduce((sum,p)=>sum+gltf.accessors[p.indices].count/3,0),entity.modelReview.tris);
+    assert.equal(gltf.materials.length,1);
+    assert.equal(gltf.images.length,4);
+    assert(!gltf.skins?.length);
+    const pos=gltf.accessors[gltf.meshes[0].primitives[0].attributes.POSITION];
+    const factor={A:1.5,C:1.6,D:1.7}[entity.identityId.at(-1)];
+    assert(Math.abs(pos.max[1]-pos.min[1]-factor*entity.modelReview.originalLengthM)<1e-6);
+    assert.equal(entity.modelReview.radialDeltaM,0);
+    const priorBytes=checkedFile(previous.model);
+    const prior=JSON.parse(priorBytes.subarray(20,20+priorBytes.readUInt32LE(12)).toString());
+    assert.equal(prior.meshes.length,2);
+    assert.equal(prior.materials.length,2);
+    assert.equal(prior.images.length,8);
+    assert(prior.nodes.some(n=>n.name.endsWith('_Head')));
+    assert(prior.nodes.some(n=>n.name.endsWith('_Pole')));
+    const bin=28+bytes.readUInt32LE(12);
+    for(const image of gltf.images){
+      const start=bin+(gltf.bufferViews[image.bufferView].byteOffset||0);
+      assert.equal(image.mimeType,'image/png');
+      assert.equal(bytes.readUInt32BE(start+16),512);
+      assert.equal(bytes.readUInt32BE(start+20),512);
+    }
+    for(const mat of gltf.materials){
+      assert(mat.pbrMetallicRoughness.baseColorTexture && mat.pbrMetallicRoughness.metallicRoughnessTexture);
+      assert(mat.normalTexture && mat.emissiveTexture);
+    }
+    const faces=gltf.meshes.flatMap(m=>m.primitives);
+    assert(faces.every(p=>p.attributes.TEXCOORD_0!==undefined && p.attributes.TANGENT!==undefined));
+    assert.equal(faces.reduce((sum,p)=>sum+gltf.accessors[p.indices].count/3,0),entity.modelReview.tris);
+    assert.equal(entity.previousModelReview.uv,false);
+    assert.equal(entity.previousModelReview.bake,false);
+    assert.equal(initial.textures.length,0);
+    const older=checkedFile(initial.model);
+    const old=JSON.parse(older.subarray(20,20+older.readUInt32LE(12)).toString());
+    assert.equal(old.meshes.length,1);
+    assert.equal(old.images?.length||0,0);
+    assert.equal(old.meshes[0].primitives.reduce((sum,p)=>sum+old.accessors[p.indices].count/3,0),entity.previousModelReview.tris);
   }
 });
 
