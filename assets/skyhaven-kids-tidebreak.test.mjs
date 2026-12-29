@@ -33,9 +33,9 @@ test('both unit cards share exact drivev002 while retaining independent models a
     assert.match(doc.body.textContent,/30fps/);assert.match(doc.body.textContent,/게임 적용·최종 승인과 구분/);d.window.close();
   }
 });
-test('all271 cumulative files exist and match SHA without local paths or final claims',()=>{
+test('all276 cumulative files exist and match SHA without local paths or final claims',()=>{
   const files=new Map(payload.entities.flatMap(e=>[...e.related,...e.variants.map(v=>v.model),...e.stageReview.flatMap(s=>s.files)]).map(f=>[f.url,f]));
-  assert.equal(files.size,271);
+  assert.equal(files.size,276);
   for(const f of files.values()){const bytes=readFileSync(new URL('..'+f.url,import.meta.url));assert.equal(bytes.length,f.size);assert.equal(createHash('sha256').update(bytes).digest('hex'),f.sourceHash);}
   assert.doesNotMatch(JSON.stringify(payload),/[A-Za-z]:[\\/]|\.blend|billing|credits/);
   assert(payload.entities.every(e=>e.reviewCandidate&&!e.factoryFinal));
@@ -79,11 +79,15 @@ test('AncientEgypt pack keeps old search and group URLs without changing actor o
 });
 
 
-test('Five Stone keeps10 body identities,8 approved static pairs and2 art-only holds',()=>{
+test('Five Stone keeps10 body identities,9 approved static pairs and1 art-only hold',()=>{
  const entries=kidsTidebreakEntities(payload),added=entries.filter(e=>e.sourceCharacterId.startsWith('FS-'));
- assert.equal(added.length,10);assert.equal(added.filter(e=>e.artOnly).length,2);
- assert.deepEqual(added.filter(e=>e.artOnly).map(e=>e.sourceCharacterId).sort(),['FS-IS-05','FS-PH-05']);
+ assert.equal(added.length,10);assert.equal(added.filter(e=>e.artOnly).length,1);
+ assert.deepEqual(added.filter(e=>e.artOnly).map(e=>e.sourceCharacterId).sort(),['FS-IS-05']);
  for(const e of added){assert.equal(e.related.filter(f=>f.kind==='image').length,1);assert(e.variants.every(v=>v.rig==='Static'));if(!e.artOnly)assert.deepEqual(e.variants.map(v=>v.id.split(':').at(-1)),['uv2k','pbr']);}
+ const ph05=added.find(e=>e.sourceCharacterId==='FS-PH-05');
+ assert.equal(ph05.variants[0].model.sourceModelHash,'787da88d582586726f094239ad30ff93ea5c845347ab938b818e93dd99b40319');
+ assert.equal(ph05.variants[1].model.sourceModelHash,'7ad81982cc63f6c2cd5664f2e8a45226fcf352d765eec485bfc9853eabee7c78');
+ assert.deepEqual(ph05.variants[0].textures.map(t=>t.mapType),['BaseColor','ORM','Normal']);
  for(const query of ['다윗','골리앗'])assert.equal(filterEntities(entries,{scope:'kids-tidebreak',query},'characters').length,1);
  const missing=structuredClone(payload);missing.entities=missing.entities.filter(e=>e.sourceCharacterId!=='FS-IS-01');assert.throws(()=>kidsTidebreakEntities(missing));
  const swapped=structuredClone(payload);swapped.entities.find(e=>e.sourceCharacterId==='FS-IS-01').sourceCharacterId='FS-PH-01';assert.throws(()=>kidsTidebreakEntities(swapped));
