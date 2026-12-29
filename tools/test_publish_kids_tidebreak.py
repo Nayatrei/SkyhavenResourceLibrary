@@ -1,10 +1,29 @@
 import copy,json,struct,tempfile,unittest
 from pathlib import Path
 from PIL import Image
-from publish_kids_tidebreak import publish,PEOPLE,UNITS
+from publish_kids_tidebreak import publish,PEOPLE,UNITS,public_png_bytes,publish_five_stone
 from publish_mythic_companions import sha,review_web_copy,glb_document
 
 class KidsStageTests(unittest.TestCase):
+    def test_png_metadata_removed_without_reencoding_pixels_and_bad_crc_rejected(self):
+        import zlib
+        from PIL.PngImagePlugin import PngInfo
+        with tempfile.TemporaryDirectory() as temp:
+            p=Path(temp)/'art.png';info=PngInfo();info.add_text('source','private-path');Image.new('RGBA',(4,4),(10,20,30,40)).save(p,pnginfo=info)
+            before=p.read_bytes();after=public_png_bytes(p);self.assertIn(b'tEXt',before);self.assertNotIn(b'private-path',after)
+            def idat(raw):
+                i=8;chunks=[]
+                while i<len(raw):
+                    n=struct.unpack_from('>I',raw,i)[0]
+                    if raw[i+4:i+8]==b'IDAT':chunks.append(raw[i:i+n+12])
+                    i+=n+12
+                return chunks
+            self.assertEqual(idat(before),idat(after));self.assertEqual(after,public_png_bytes(p))
+            broken=bytearray(before);broken[-1]^=1;p.write_bytes(broken)
+            with self.assertRaisesRegex(ValueError,'CRC'):public_png_bytes(p)
+
+    def test_five_stone_authorization_cannot_be_substituted(self):
+        with self.assertRaisesRegex(ValueError,'authorization'):publish_five_stone('.','.','wrong')
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name);self.source=self.root/'source';self.site=self.root/'site';(self.source/'Production/Publication').mkdir(parents=True)
         def file(name,body):

@@ -41,7 +41,7 @@ test('game inference, duplicate codes, unreviewed models and unsafe media fail c
 });
 test('existing UC pets including11D and AncientEgypt retain their separate catalogs',()=>{
  const mythic=JSON.parse(readFileSync(new URL('../data/mythic-companions.json',import.meta.url))),kids=JSON.parse(readFileSync(new URL('../data/kids-tidebreak.json',import.meta.url)));
- assert.equal(mythic.entities.length,30);assert(mythic.entities.find(e=>e.aliases.includes('11D')).artOnly);assert.equal(kids.entities.length,22);
+ assert.equal(mythic.entities.length,30);assert(mythic.entities.find(e=>e.aliases.includes('11D')).artOnly);assert.equal(kids.entities.length,32);
  assert.equal(new Set([...payload.entities,...mythic.entities].map(e=>e.id)).size,59);
 });
 
