@@ -36,29 +36,43 @@ def public_png_bytes(path):
 PH05_DELTA_SHA = '1062a671bfae65167b91404854e2cd567116d4eae1638f99d6903efb649c82ff'
 
 
-def ph05_static_review(source, art):
+IS05_DELTA_SHA = '2047b3c3d77ee829f7fe752331a19a89b65bbf60ab856516a15133adfcbd2eb8'
+
+
+IS05_UV2K_DELTA_SHA = '0bc6635fe0ff86bd5a1e105a65715220d0b151dccab57b2da25f9d2436db695b'
+
+
+def five_stone_static_review(source, art, expected_sha):
     folder = source/'Handoff/V01/Skyhaven-Check-20261229'
-    delta_path = folder/'Five-Stone-Stage-Delta-PH05-20261229.json'
-    if sha(delta_path) != PH05_DELTA_SHA:
-        raise ValueError('Approved FS-PH-05 delta changed')
+    actor = art['id']
+    is05 = actor == 'FS-IS-05'
+    suffix = '-UV2K' if is05 else ''
+    code = 'IS05' if is05 else 'PH05'
+    delta_path = folder/f'Five-Stone-Stage-Delta-{code}{suffix}-20261229.json'
+    if sha(delta_path) != expected_sha:
+        raise ValueError(f'Approved {actor} delta changed')
     delta = read(delta_path)
     review = delta['existingReview']
-    if Path(review['path']).resolve() != folder/'Manager-FS-PH-05-Static-20261229.json' or sha(review['path']) != review['sha256']:
-        raise ValueError('Approved FS-PH-05 manager review changed')
+    if Path(review['path']).resolve() != folder/(f'Manager-{actor}-UV2K-20261229.json' if is05 else f'Manager-{actor}-Static-20261229.json') or sha(review['path']) != review['sha256']:
+        raise ValueError(f'Approved {actor} manager review changed')
     row, = delta['targets']
     if row['code'] != art['id'] or row['key'] != art['key'] or row['art'] != art['sha256'] or (source/row['artFile']).resolve() != Path(art['front']).resolve():
-        raise ValueError('FS-PH-05 concept or production identity changed')
+        raise ValueError(f'{actor} concept or production identity changed')
     def file(item):
         return dict(path=str(source/item['file']), sha256=item['sha256'])
     maps = delta['outputTextures']
-    if sorted(m['sha256'] for m in maps) != sorted(row['exportedMaps']):
-        raise ValueError('FS-PH-05 map set changed')
+    if row['stages'] != ['SD', 'pbr', 'uv2k'] or sorted(m['sha256'] for m in maps) != sorted(row['exportedMaps'] if 'exportedMaps' in row else row['uv2k']['textures']):
+        raise ValueError(f'{actor} stage or map set changed')
+    if is05:
+        previous = folder/'Five-Stone-Stage-Delta-IS05-20261229.json'
+        if Path(delta['previousStage']['path']).resolve() != previous or delta['previousStage']['sha256'] != IS05_DELTA_SHA or sha(previous) != IS05_DELTA_SHA or read(previous)['targets'][0]['pbr'] != row['pbr']:
+            raise ValueError('FS-IS-05 approved 4K source changed')
     return dict(asset=dict(front=art['front'], sha256=art['sha256']), glb=file(row['pbr']),
                 export=[file(row['uv2k']), *(file(item) for item in maps)],
-                watch='C01 본체 4K PBR·UV 2K 검수 통과')
+                watch='C02 후두 수선본 · 4K PBR·UV 2K 검수 통과' if is05 else 'C01 본체 4K PBR·UV 2K 검수 통과')
 
 
-def publish_five_stone(source,site,expected_sha,include_ph05=False):
+def publish_five_stone(source,site,expected_sha,include_ph05=False,include_is05=False):
     """Append the explicitly approved body roster and static review batches."""
     source,site=Path(source).resolve(),Path(site).resolve()
     auth=source/'Handoff/V01/Body-Only-Production-Authorization.json'
@@ -80,9 +94,13 @@ def publish_five_stone(source,site,expected_sha,include_ph05=False):
             if r['id'] in reviews or r['decision']!='pass_static_4k' or r['scope']!='static UV 2K only' or read(source/'Review/V01/UV'/r['id']/'Review.json')!=r:raise ValueError('Static review identity changed')
             reviews[r['id']]=r
     if set(reviews)!=FIVE_STONE-{'FS-IS-05','FS-PH-05'}:raise ValueError('Exact8 reviewed static people required')
-    if include_ph05 or payload.get('fiveStonePH05InputHash'):
-        reviews['FS-PH-05'] = ph05_static_review(source, next(row for row in items if row['id'] == 'FS-PH-05'))
-        payload['fiveStonePH05InputHash'] = PH05_DELTA_SHA
+    for actor, key, enabled, digest in (
+        ('FS-PH-05', 'fiveStonePH05InputHash', include_ph05, PH05_DELTA_SHA),
+        ('FS-IS-05', 'fiveStoneIS05InputHash', include_is05, IS05_UV2K_DELTA_SHA),
+    ):
+        if enabled or key in payload:
+            reviews[actor] = five_stone_static_review(source, next(row for row in items if row['id'] == actor), digest)
+            payload[key] = digest
     # Validate the entire allowlist before making any public copies.
     for row in items:
         actor=row['id']
@@ -229,7 +247,7 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
     extra=[e for actor,e in previous.items() if actor in FIVE_STONE]
     entities.extend(extra)
     payload=dict(schemaVersion=1,scope='kids-tidebreak',reviewId=data['reviewId'],sourceInputHash=expected_sha,entities=entities,counts=dict(total=len(entities),people=20+len(extra),units=2))
-    for key in ('fiveStoneInputHash', 'fiveStonePH05InputHash'):
+    for key in ('fiveStoneInputHash', 'fiveStonePH05InputHash', 'fiveStoneIS05InputHash'):
         if extra and key in previous_payload:
             payload[key] = previous_payload[key]
     raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
@@ -244,8 +262,11 @@ if __name__=='__main__':
     p.add_argument('--input-name',default='Stage-Input.json')
     p.add_argument('--five-stone',action='store_true')
     p.add_argument('--include-ph05', action='store_true', help='Apply the approved FS-PH-05 static delta with --five-stone')
+    p.add_argument('--include-is05', action='store_true', help='Apply the approved FS-IS-05 static delta with --five-stone')
     args=vars(p.parse_args());five=args.pop('five_stone')
-    if not five and args.pop('include_ph05'):
-        p.error('--include-ph05 requires --five-stone')
+    if not five:
+        deltas = [args.pop(option) for option in ('include_ph05', 'include_is05')]
+        if any(deltas):
+            p.error('Five Stone deltas require --five-stone')
     if five:args.pop('input_name')
     print(json.dumps((publish_five_stone if five else publish)(**args)))
