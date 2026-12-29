@@ -33,7 +33,32 @@ def public_png_bytes(path):
     if i!=len(raw) or not types or types[0]!=b'IHDR' or types[-1]!=b'IEND' or b'IDAT' not in types:raise ValueError('PNG structure required')
     return bytes(result)
 
-def publish_five_stone(source,site,expected_sha):
+PH05_DELTA_SHA = '1062a671bfae65167b91404854e2cd567116d4eae1638f99d6903efb649c82ff'
+
+
+def ph05_static_review(source, art):
+    folder = source/'Handoff/V01/Skyhaven-Check-20261229'
+    delta_path = folder/'Five-Stone-Stage-Delta-PH05-20261229.json'
+    if sha(delta_path) != PH05_DELTA_SHA:
+        raise ValueError('Approved FS-PH-05 delta changed')
+    delta = read(delta_path)
+    review = delta['existingReview']
+    if Path(review['path']).resolve() != folder/'Manager-FS-PH-05-Static-20261229.json' or sha(review['path']) != review['sha256']:
+        raise ValueError('Approved FS-PH-05 manager review changed')
+    row, = delta['targets']
+    if row['code'] != art['id'] or row['key'] != art['key'] or row['art'] != art['sha256'] or (source/row['artFile']).resolve() != Path(art['front']).resolve():
+        raise ValueError('FS-PH-05 concept or production identity changed')
+    def file(item):
+        return dict(path=str(source/item['file']), sha256=item['sha256'])
+    maps = delta['outputTextures']
+    if sorted(m['sha256'] for m in maps) != sorted(row['exportedMaps']):
+        raise ValueError('FS-PH-05 map set changed')
+    return dict(asset=dict(front=art['front'], sha256=art['sha256']), glb=file(row['pbr']),
+                export=[file(row['uv2k']), *(file(item) for item in maps)],
+                watch='C01 본체 4K PBR·UV 2K 검수 통과')
+
+
+def publish_five_stone(source,site,expected_sha,include_ph05=False):
     """Append the explicitly approved body roster and static review batches."""
     source,site=Path(source).resolve(),Path(site).resolve()
     auth=source/'Handoff/V01/Body-Only-Production-Authorization.json'
@@ -55,6 +80,9 @@ def publish_five_stone(source,site,expected_sha):
             if r['id'] in reviews or r['decision']!='pass_static_4k' or r['scope']!='static UV 2K only' or read(source/'Review/V01/UV'/r['id']/'Review.json')!=r:raise ValueError('Static review identity changed')
             reviews[r['id']]=r
     if set(reviews)!=FIVE_STONE-{'FS-IS-05','FS-PH-05'}:raise ValueError('Exact8 reviewed static people required')
+    if include_ph05 or payload.get('fiveStonePH05InputHash'):
+        reviews['FS-PH-05'] = ph05_static_review(source, next(row for row in items if row['id'] == 'FS-PH-05'))
+        payload['fiveStonePH05InputHash'] = PH05_DELTA_SHA
     # Validate the entire allowlist before making any public copies.
     for row in items:
         actor=row['id']
@@ -201,7 +229,9 @@ def publish(source,site,expected_sha,input_name='Stage-Input.json'):
     extra=[e for actor,e in previous.items() if actor in FIVE_STONE]
     entities.extend(extra)
     payload=dict(schemaVersion=1,scope='kids-tidebreak',reviewId=data['reviewId'],sourceInputHash=expected_sha,entities=entities,counts=dict(total=len(entities),people=20+len(extra),units=2))
-    if extra and previous_payload.get('fiveStoneInputHash'):payload['fiveStoneInputHash']=previous_payload['fiveStoneInputHash']
+    for key in ('fiveStoneInputHash', 'fiveStonePH05InputHash'):
+        if extra and key in previous_payload:
+            payload[key] = previous_payload[key]
     raw=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
     if re.search(r'[A-Za-z]:[\\/]|\.blend|/Users/|/home/|billing|credits',raw,re.I):raise ValueError('Private publication metadata')
     (site/'data').mkdir(parents=True,exist_ok=True)
@@ -213,6 +243,9 @@ if __name__=='__main__':
     for name in ['source','site','expected-sha']:p.add_argument('--'+name,required=True)
     p.add_argument('--input-name',default='Stage-Input.json')
     p.add_argument('--five-stone',action='store_true')
+    p.add_argument('--include-ph05', action='store_true', help='Apply the approved FS-PH-05 static delta with --five-stone')
     args=vars(p.parse_args());five=args.pop('five_stone')
+    if not five and args.pop('include_ph05'):
+        p.error('--include-ph05 requires --five-stone')
     if five:args.pop('input_name')
     print(json.dumps((publish_five_stone if five else publish)(**args)))
