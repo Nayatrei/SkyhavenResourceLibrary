@@ -288,7 +288,7 @@ test('the seven canonical fleets give mutually exclusive roster roles and readab
   assert.deepEqual(rows[0].map(person=>person.id),published.protagonists.map(fleet=>fleet.id));
   assert.equal(rows[2].find(person=>person.id==='uc-gildong-00').role,'npc');
   assert.deepEqual(filterUncharted(published,{query:'쿠마나',role:'protagonist'}).map(person=>person.id),['uc-kumana-seraphis-mile']);
-  for(const query of ['크리스틴 게일','Christine J. Gale'])assert.deepEqual(filterUncharted(published,{query,role:'companion'}).map(person=>person.id),['uc-foreign-vice-captain']);
+  for(const query of ['크리스틴 게일','Christine J. Gale','전치','전지'])assert.deepEqual(filterUncharted(published,{query,role:'companion'}).map(person=>person.id),[query.startsWith('전')?'uc-port-017':'uc-foreign-vice-captain']);
   assert.deepEqual(filterUncharted(published,{query:'arua-rena arua',role:'protagonist'}).map(person=>person.id),['uc-arua-rena-arua']);
   const {d,host,view,change}=setup(async()=>published);
   d.window.history.replaceState(null,'','?ucRole=protagonist&ucLeader=uc-arua-rena-arua#characters/uncharted');
@@ -306,5 +306,31 @@ test('the seven canonical fleets give mutually exclusive roster roles and readab
   host.querySelector('[data-uc-reset]').click();
   assert.equal(new URL(d.window.location.href).searchParams.has('ucRole'),false);
   assert.match(host.querySelector('.character-art-results').textContent,/167명/);
+  view.hide();d.window.close();
+});
+
+test('the Character Tales directory stays separate and joins nine pirate names by identity',async()=>{
+  const guests=filterUncharted(published,{role:'story'});
+  assert.equal(guests.length,195);
+  assert.equal(new Set(guests.map(p=>p.id)).size,195);
+  assert(guests.every(p=>!published.characters.some(c=>c.id===p.id)&&!p.production&&!Object.keys(p.artwork).length));
+  assert(!guests.some(p=>p.id==='story-ordo'));
+  assert.equal(filterUncharted(published,{role:'story',mode:'3d'}).length,0);
+  for(const [query,id] of [['자히라','uc-dk4-naval-008'],['카야','uc-dk4-naval-019']]){
+    assert.deepEqual(filterUncharted(published,{query,role:'pirate'}).map(p=>p.id),[id]);
+    assert.equal(filterUncharted(published,{query,role:'story'}).length,0);
+  }
+  const {d,host,view,change}=setup(async()=>published);
+  d.window.history.replaceState(null,'','?ucLeader=uc-hong-jin&ucRole=companion&ucView=3d#characters/uncharted');
+  await view.render();
+  change('role','story');
+  assert.match(host.querySelector('.character-art-results').textContent,/195명/);
+  assert.equal(new URL(d.window.location.href).searchParams.get('ucView'),null);
+  await view.search('서도윤');
+  const card=host.querySelector('[data-uc-character="uc-gildong-01"]');
+  assert(card?.querySelector('[data-uc-open]'));
+  await view.render({selectedId:'uc-gildong-01'});
+  assert.match(host.querySelector('dialog').textContent,/서도윤.*조선|조선.*서도윤/s);
+  assert(!host.querySelector('dialog img,dialog [data-uc-preview]'));
   view.hide();d.window.close();
 });

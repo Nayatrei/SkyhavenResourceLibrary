@@ -34,8 +34,10 @@ def publish(source,site):
     for catalog_path in (site/'artwork/dk4.json',site/'artwork/uncharted.json'):
         if not catalog_path.exists():continue
         previous_catalog=json.loads(catalog_path.read_text('utf8'))
-        if project_id=='uncharted' and catalog_path.stem==project_id and 'realisticPortraits' in previous_catalog:
-            result['realisticPortraits']=previous_catalog['realisticPortraits']
+        if project_id=='uncharted' and catalog_path.stem==project_id:
+            for key in ('realisticPortraits','rosterDirectory'):
+                if key in previous_catalog:
+                    result[key]=previous_catalog[key]
         for person in previous_catalog.get('characters',[]):
             if project_id=='uncharted' and catalog_path.stem==project_id and person.get('productionTrack'):
                 previous_tracks[person['id']]=person['productionTrack']
