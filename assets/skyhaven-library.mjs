@@ -11,7 +11,7 @@ import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
 import {connectProductionArt} from './skyhaven-production-art.mjs?v=shared-roster';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
-import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=uncharted-pack-search';
+import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=uncharted-roster-review';
 import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs?v=uncharted-pack-search';
 import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
 import {createOwnedAssetList} from './skyhaven-owned-assets.mjs?v=20261119-navigation-v1';
@@ -418,6 +418,7 @@ async function qaPacks(){
   }catch(error){if(!signal.aborted)$('maintenance-log').textContent=error.message+'\n'+$('maintenance-log').textContent;}
   finally{viewer?.();viewer=null;}
 }
+function decodeAssetSegment(part){try{return decodeURIComponent(part||'');}catch{return '';}}
 async function route(){
   if(!data)return;
   routeURL=location.href;
@@ -446,7 +447,7 @@ async function route(){
   if(!artRoute())art.hide();
   if(!unchartedArtRoute())unchartedArt.hide();
   if(!dk4ArtRoute())dk4Art.hide();
-  if(unchartedArtRoute()){await unchartedArt.render({search:state.query,scope:state.scope,selectedId:parts[2]?decodeURIComponent(parts[2]):''});return;}
+  if(unchartedArtRoute()){await unchartedArt.render({search:state.query,scope:state.scope,selectedId:decodeAssetSegment(parts[2])});return;}
   if(dk4ArtRoute()){await dk4Art.render({search:state.query,scope:state.scope,selectedId:parts[2]?decodeURIComponent(parts[2]):''});return;}
   if(chatArtRoute()){
     const view=activeView.split('/')[2];
@@ -545,7 +546,7 @@ $('refresh').onclick=async()=>{
     if(hosted)Object.assign(deployment,await loadHostedDeployment(deployment));
     if(category==='owned'){await owned.render({search:state.query,refresh:true});return;}
     if(dk4ArtRoute()){await dk4Art.render({search:state.query,scope:state.scope,selectedId:location.hash.split('/')[2]?decodeURIComponent(location.hash.split('/')[2]):'',refresh:true});return;}
-    if(unchartedArtRoute()){await unchartedArt.render({search:state.query,scope:state.scope,selectedId:location.hash.split('/')[2]?decodeURIComponent(location.hash.split('/')[2]):'',refresh:true});return;}
+    if(unchartedArtRoute()){await unchartedArt.render({search:state.query,scope:state.scope,selectedId:decodeAssetSegment(location.hash.split('/')[2]),refresh:true});return;}
     if(chatArtRoute()){const parts=location.hash.split('/');await chatArt.render({search:state.query,scope:state.scope,view:activeView.split('/')[2],selectedId:parts[3]?decodeURIComponent(parts[3]):'',refresh:true});return;}
     if(artRoute()){const parts=location.hash.slice(1).split('/'),id=weaponsRoute()&&parts[0]==='weapons'?parts[1]:parts[2];await art.render({search:state.query,scope:state.scope,view:weaponsRoute()?'weapons':'characters',selectedId:id?decodeURIComponent(id):'',refresh:true});return;}
     const snapshot=await catalogCache.refresh();refreshed=true;stop();detailCache.clear();data=await connectFactory(snapshot.data);motions=snapshot.motions;packCache.clear();raw=null;selected=null;variant=null;catalogStatus(snapshot);await route();toast('최신 색인을 저장했습니다.');
