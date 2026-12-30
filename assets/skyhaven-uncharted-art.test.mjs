@@ -313,8 +313,13 @@ test('the Character Tales directory stays separate and joins nine pirate names b
   const guests=filterUncharted(published,{role:'story'});
   assert.equal(guests.length,195);
   assert.equal(new Set(guests.map(p=>p.id)).size,195);
-  assert(guests.every(p=>!published.characters.some(c=>c.id===p.id)&&!p.production&&!Object.keys(p.artwork).length));
+  assert(guests.every(p=>!published.characters.some(c=>c.id===p.id)&&!p.production));
   assert(!guests.some(p=>p.id==='story-ordo'));
+  assert.equal(guests.filter(p=>p.artwork.cover).length,32);
+  assert(guests.filter(p=>p.artwork.cover).every(p=>unchartedMediaURL(p.artwork.cover)));
+  assert.equal(unchartedState(published,'https://site.example/?ucRole=story&ucLeader=uc-hong-jin&ucTrack=full&ucView=cover').mode,'both');
+  assert.equal(filterUncharted(published,{query:'항구',role:'story'}).length,6);
+  assert.deepEqual(filterUncharted(published,{query:'uc-pirate-kaya'}).map(p=>p.id),['uc-dk4-naval-019']);
   assert.equal(filterUncharted(published,{role:'story',mode:'3d'}).length,0);
   for(const [query,id] of [['자히라','uc-dk4-naval-008'],['카야','uc-dk4-naval-019']]){
     assert.deepEqual(filterUncharted(published,{query,role:'pirate'}).map(p=>p.id),[id]);
@@ -329,8 +334,13 @@ test('the Character Tales directory stays separate and joins nine pirate names b
   await view.search('서도윤');
   const card=host.querySelector('[data-uc-character="uc-gildong-01"]');
   assert(card?.querySelector('[data-uc-open]'));
-  await view.render({selectedId:'uc-gildong-01'});
+  await view.render({search:'서도윤',selectedId:'uc-gildong-01'});
   assert.match(host.querySelector('dialog').textContent,/서도윤.*조선|조선.*서도윤/s);
   assert(!host.querySelector('dialog img,dialog [data-uc-preview]'));
+  host.querySelector('dialog').close();
+  change('role','npc');
+  assert.match(host.querySelector('[data-uc-story-results]').textContent,/열전 검색 결과 1명/);
+  host.querySelector('[data-uc-story-results]').click();
+  assert.equal(host.querySelector('#uc-role').value,'story');
   view.hide();d.window.close();
 });

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 
+ART_REVIEW_SHA = 'bb3aca40b46d1326aec922bcfa15f2450d38b8c61efb355d1cd7acdacb22565d'
 REVIEW_SHA = 'd5e687a59e664d7c388c2cdd8a8ba2dcfb67369214d9d865d9bcf178f4c93947'
 
 
@@ -17,7 +18,7 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def publish(site, game, review_path):
+def publish(site, game, review_path, art_review_path):
     if digest(review_path.read_bytes()) != REVIEW_SHA:
         raise ValueError('The reviewed Uncharted membership input changed')
     review = read(review_path)
@@ -63,7 +64,36 @@ def publish(site, game, review_path):
             raise ValueError('Character Tales alias no longer matches its model identity')
         names[key] = {'aliases': [guest['name']]}
 
-    catalog['rosterDirectory'] = {'names': names, 'storyGuests': list(guests.values())}
+    if digest(art_review_path.read_bytes()) != ART_REVIEW_SHA:
+        raise ValueError('The reviewed Character Tales art links changed')
+    art_review = read(art_review_path)
+    originals = read(site / 'artwork/catalog.json')['items']
+    for link in art_review['matches']:
+        guest = guests[link['id']]
+        path = (game / link['source']).resolve()
+        if guest['name'] != link['name'] or not path.is_relative_to(game.resolve()) or digest(path.read_bytes()) != link['sourceHash']:
+            raise ValueError('The reviewed Character Tales original changed')
+        item, = [p for p in originals if p['id'] == link['assetId'] and p['pack'] == link['pack']
+                 and p['original']['sourceHash'] == link['sourceHash'] and p['approvalKind'] == link['approvalKind']]
+        art = item['original']
+        url = art['url'].lstrip('/')
+        media_hash = art.get('mediaHash', art['sourceHash'])
+        if not re.fullmatch(r'artwork/(?:dk4/)?media/[a-f0-9]{64}\.(?:png|jpe?g|webp)', url) or digest((site / url).read_bytes()) != media_hash:
+            raise ValueError('The public Character Tales art bytes changed')
+        guest['art'] = {'url': url, 'sourceHash': art['sourceHash'], 'mediaHash': media_hash,
+                        'width': item['width'], 'height': item['height'], 'status': item['status'],
+                        'approvalKind': item['approvalKind']}
+
+    fleet_urls = {}
+    fleets = {fleet['id'] for fleet in catalog['protagonists']}
+    if set(art_review['fleetArchive']) != fleets:
+        raise ValueError('Reviewed official links do not cover all seven fleets')
+    for key, entry in art_review['fleetArchive'].items():
+        url = entry['direct']
+        if entry['http'] != 200 or not re.fullmatch(r'https://uncharted\.genesisframeworks\.com/development/characters/[a-z-]+/', url):
+            raise ValueError('Unverified official fleet detail')
+        fleet_urls[key] = url
+    catalog['rosterDirectory'] = {'names': names, 'storyGuests': list(guests.values()), 'fleetUrls': fleet_urls}
     raw = json.dumps(catalog, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n'
     revision = digest(raw.encode())
     index = site / 'index.html'
@@ -78,6 +108,6 @@ def publish(site, game, review_path):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('site', 'game', 'review_path'):
+    for name in ('site', 'game', 'review_path', 'art_review_path'):
         parser.add_argument('--' + name.replace('_', '-'), type=Path, required=True)
     print(json.dumps(publish(**vars(parser.parse_args()))))
