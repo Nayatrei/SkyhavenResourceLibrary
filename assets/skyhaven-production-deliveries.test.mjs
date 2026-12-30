@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
-import {createUnchartedArt,filterUncharted,publicPreview,unityPreview,unityCards} from './skyhaven-uncharted-art.mjs';
+import {createUnchartedArt,filterUncharted,productionHTML,publicPreview,unityPreview,unityCards} from './skyhaven-uncharted-art.mjs';
 import {createCharacterArtArchive,filterArt} from './skyhaven-character-art.mjs';
 import {connectProductionArt} from './skyhaven-production-art.mjs';
 import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs';
@@ -179,4 +179,39 @@ test('Uncharted pack aliases resolve both languages to the same existing charact
   assert.deepEqual(ids({mode:'3d',query:'말라카 해적 선장'}),['uc-dk4-naval-018']);
   assert.equal(ids({mode:'3d',unit:'line-troop'}).length,19);
   assert.equal(ids({mode:'3d',unit:'line-troop',query:'스팀펑크'}).length,0);
+});
+
+test('shared NPCs ignore legacy FBX and distinguish outage, review, final, and costume hold',()=>{
+  const item=robots.items.find(i=>i.pack==='SteampunkTown');
+  const {sourceHash,name,size}=item.unity.models[0];
+  const legacy={id:item.assetId,identityId:item.identityId,group:item.pack,variants:[{model:{
+    sourceHash,name,size,extension:'fbx',url:'https://comfy.genesisframeworks.com/legacy.fbx'}}]};
+  const proposed=(kind,hash)=>({...legacy,id:'factory:'+kind,
+    factoryFinal:kind==='final',factoryReview:kind==='review',productionVersion:'V01',quality:'SQ',
+    variants:[{model:{...legacy.variants[0].model,sourceHash:hash,
+      url:'https://3d.genesisframeworks.com/comfy/api/skyhaven/'+(kind==='final'?'files/':'review-files/')+hash+'/'+name}}]});
+  const get=(entities,failed=false)=>{
+    const connected=connectProductionArt({entities},robots);
+    return includeSkyhavenInUncharted(uc,robots,connected.entities,{factoryLookupFailed:failed});
+  };
+  const npc=roster=>roster.characters.find(p=>p.production?.identityId===item.identityId);
+  const unavailable=get([legacy],true);
+  assert.equal(unavailable.characters.length,213);
+  assert.equal(filterUncharted(unavailable,{role:'npc',mode:'3d'}).length,1);
+  const shared=npc(unavailable);
+  assert.equal(publicPreview(shared),null);
+  assert.deepEqual(shared.production.files,[]);
+  assert.match(productionHTML(shared),/모델 연결 상태 확인 불가/);
+  assert.doesNotMatch(productionHTML(shared),/기존 공개 모델|공개 3D 연결 대기/);
+  const held=unavailable.characters.filter(p=>p.production?.status==='의상 검수 중');
+  assert.equal(held.length,5);
+  assert(held.every(p=>!publicPreview(p)&&!p.production.factoryLookupFailed));
+  assert.match(productionHTML(npc(get([legacy]))),/공개 3D 연결 대기/);
+  const review=proposed('review','a'.repeat(64));
+  assert.equal(publicPreview(npc(get([legacy,review],true))).url,review.variants[0].model.url);
+  assert.match(productionHTML(npc(get([legacy,review],true))),/검토/);
+  const final=proposed('final','b'.repeat(64));
+  const resolved=npc(get([legacy,review,final]));
+  assert.equal(publicPreview(resolved).url,final.variants[0].model.url);
+  assert.match(productionHTML(resolved),/최종 FBX/);
 });

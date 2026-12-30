@@ -1,5 +1,5 @@
-import {publicPreview,unchartedMediaURL} from './skyhaven-uncharted-art.mjs?v=uncharted-pack-search';
-import {preferredArtModel} from './skyhaven-production-art.mjs?v=shared-roster';
+import {publicPreview,unchartedMediaURL} from './skyhaven-uncharted-art.mjs?v=shared-npc-model-status';
+import {artMatchesEntity,preferredArtModel} from './skyhaven-production-art.mjs?v=shared-roster';
 import {finalLabel} from './skyhaven-factory-finals.mjs';
 import {reviewLabel} from './skyhaven-factory-reviews.mjs';
 
@@ -44,15 +44,17 @@ export function sharedSkyhavenCards(roster){
   });
 }
 
-export function includeSkyhavenInUncharted(roster,archive,entities){
+export function includeSkyhavenInUncharted(roster,archive,entities,{factoryLookupFailed=false}={}){
   const portraits=roster.realisticPortraits||{};
   const groups={SteampunkTown:['steampunk','Steampunk Town'],FrontierGuild:['frontier-guild','Frontier Guild'],HarborTown:['harbor-town','Harbor Town']};
   const originals=(archive.items||[]).filter(item=>Object.hasOwn(groups,item.pack)&&item.unity?.models?.length&&
     (item.pack==='SteampunkTown'||portraits[item.id]?.sourceArt===item.original.sourceHash));
   const characters=[...roster.characters];
+  const factoryModels=entities.filter(entity=>entity.factoryFinal||entity.factoryReview);
   for(const item of originals){
-    const held=entities.some(e=>e.id===item.assetId&&e.artOnly&&e.status?.startsWith('의상 검수 중'));
-    const {entity,variant,installed}=preferredArtModel(item,held?[]:entities);
+    const held=entities.some(e=>e.status?.startsWith('의상 검수 중')&&artMatchesEntity(item,e));
+    const {entity,variant,installed}=preferredArtModel(item,held?[]:factoryModels);
+    const lookupUnavailable=!held&&!variant&&factoryLookupFailed;
     const [slug,region]=groups[item.pack];
     const portrait=portraits[item.id];
     const realistic=portrait?.sourceArt===item.original.sourceHash?portrait.art:null;
@@ -60,13 +62,14 @@ export function includeSkyhavenInUncharted(roster,archive,entities){
     const source=item.original;
     const modelArt={url:source.url.replace(/^\//,''),sourceHash:source.sourceHash,mediaHash:source.mediaHash||source.sourceHash,
       width:item.width,height:item.height,status:item.approvalKind==='accepted'?'user-accepted':'delivered'};
-    const files=variant?[{kind:'FBX',name:variant.model.name,sourceHash:variant.model.sourceHash,bytes:variant.model.size}]:[];
-    const note=variant?(installed?'Skyhaven과 동일한 공개 모델입니다.':'Skyhaven 기존 공개 FBX입니다. RPG_Lab 설치 모델과 SHA가 다릅니다.'):held?'의상 검수 중 · 원화 공개':'설치 프리팹 확인 · Factory 공개 모델 연결 대기';
+    const files=variant?[{kind:variant.model.extension.toUpperCase(),name:variant.model.name,sourceHash:variant.model.sourceHash,bytes:variant.model.size}]:[];
+    const note=variant?(installed?'Skyhaven과 동일한 공개 모델입니다.':'공개 모델과 RPG_Lab 설치 모델의 SHA가 다릅니다.'):held?'의상 검수 중 · 원화 공개':lookupUnavailable?'Factory 목록을 불러오지 못했습니다. 원화와 흉상은 열 수 있습니다.':'Factory 공개 모델 연결 대기';
     characters.push({id:'skyhaven-'+slug+'-'+item.identityId.toLowerCase().replaceAll('_','-'),
       name,role:'npc',roleLabel:item.role,region,factionId:'',productionTrack:'full',
       skyhaven:{name:item.name,group:item.pack},
       artwork:{modeling:modelArt,...(realistic?{realisticBust:realistic}:{})},production:{identityId:item.identityId,version:entity?.productionVersion||item.version,
-        quality:entity?.quality||'SQ',status:variant?(entity.factoryFinal?finalLabel(entity):entity.factoryReview?reviewLabel(entity):'기존 공개 모델'):held?'의상 검수 중':'modeling-art-delivered',
+        quality:entity?.quality||'SQ',status:variant?(entity.factoryFinal?finalLabel(entity):reviewLabel(entity)):held?'의상 검수 중':'설치 프리팹 확인',
+        factoryLookupFailed:lookupUnavailable,
         publicationKind:variant?'factory-preview':'unpublished',publicModelUrl:variant?.model.url||null,note,files,
         model:variant?.model,textures:variant?.textures||[]}});
   }

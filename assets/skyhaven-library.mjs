@@ -11,8 +11,8 @@ import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
 import {connectProductionArt} from './skyhaven-production-art.mjs?v=shared-roster';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
-import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=uncharted-roster-review';
-import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs?v=uncharted-pack-search';
+import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=shared-npc-model-status';
+import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs?v=shared-npc-model-status';
 import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
 import {createOwnedAssetList} from './skyhaven-owned-assets.mjs?v=20261119-navigation-v1';
 import {commandNavigation} from './skyhaven-command.mjs?v=20261214-uc45-teams';
@@ -37,9 +37,11 @@ let activeView='',routeURL='';
 let data,motions=[],raw,category='',selected,variant,tab='3d',viewer,life,revision=0,packData,limit=70,motionLimit=60,selectedMotion,pendingMotion;
 let environmentView;
 let factoryFinals={entities:[],issues:[],error:null},factoryReviews={entities:[],issues:[],error:null},registered={entities:[],error:null};
+let factoryLookupFailed=false;
 let kidsError='',farmError='',farmStatus='Farm Animal Companions · 단계별 제작 자료';
 async function connectFactory(data){
   [factoryFinals,factoryReviews,registered]=await Promise.all([loadFactoryFinals(),loadFactoryReviews(),loadRegisteredCharacters()]);
+  factoryLookupFailed=!!(factoryFinals.error||factoryReviews.error);
   for(const entity of [...factoryReviews.entities,...factoryFinals.entities,...registered.entities])detailCache.set(entity.id,entity);
   const merged=mergeCharacterSources(data,factoryFinals.entities,registered.entities,factoryReviews.entities);
   try{const pets=await loadMythicCompanions(),ids=new Set(pets.map(p=>p.id));for(const pet of pets)detailCache.set(pet.id,pet);merged.entities=[...merged.entities.filter(e=>!ids.has(e.id)),...pets];}catch(error){factoryReviews.error=[factoryReviews.error,error.message].filter(Boolean).join(' · ');}
@@ -54,7 +56,7 @@ async function connectFactory(data){
       if(entity.artOnly||entity.sharedPreview)detailCache.set(entity.id,entity);
       if(entity.unity)productionBindings.set(entity.id,entity.unity);
     }
-    if(roster)connected.entities.push(...unityCards(includeSkyhavenInUncharted(roster,archive,connected.entities)));
+    if(roster)connected.entities.push(...unityCards(includeSkyhavenInUncharted(roster,archive,connected.entities,{factoryLookupFailed})));
     return connected;
   }catch{return merged;}
 }
@@ -83,7 +85,7 @@ const chatArt=createGenesisChatArt({host:$('main'),fetchJSON:(path,options)=>cat
 const unchartedArtRoute=()=>activeView==='characters/uncharted';
 const unchartedArt=createUnchartedArt({host:$('main'),fetchJSON:async (path,options)=>{
   const [roster,archive]=await Promise.all([catalogCache.read(path,options),catalogCache.read(ART_API,options).catch(()=>({items:[]}))]);
-  return includeSkyhavenInUncharted(roster,archive,data?.entities||[]);
+  return includeSkyhavenInUncharted(roster,archive,data?.entities||[],{factoryLookupFailed});
 },isActive:unchartedArtRoute});
 const dk4ArtRoute=()=>activeView==='characters/dk4';
 const dk4Art=createUnchartedArt({host:$('main'),fetchJSON:(path,options)=>catalogCache.read(path,options),isActive:dk4ArtRoute,project:'dk4'});
