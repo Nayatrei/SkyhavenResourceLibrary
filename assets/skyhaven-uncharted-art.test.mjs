@@ -297,7 +297,7 @@ test('the seven canonical fleets give mutually exclusive roster roles and readab
   assert.equal(host.querySelectorAll('.uc-fleet-roster [data-uc-open]').length,1);
   assert.equal(host.querySelector('[data-uc-character]').dataset.ucCharacter,'uc-arua-rena-arua');
   await view.render({selectedId:'uc-arua-rena-arua'});
-  assert.match(host.querySelector('dialog').textContent,/목록 분류 주인공 · 원본 분류 NPC/);
+  assert.match(host.querySelector('dialog').textContent,/목록 분류 세력 대표 · 원본 분류 NPC/);
   host.querySelector('dialog').close();
   assert.equal(new URL(d.window.location.href).searchParams.get('ucLeader'),'uc-arua-rena-arua');
   change('role','companion');
