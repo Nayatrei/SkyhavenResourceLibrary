@@ -87,3 +87,12 @@ test('a late pre-refresh response cannot overwrite refreshed art metadata',async
   const cache=createCatalogCache({api:'/library',storage,fetchJSON:async url=>url.endsWith('/motions')?{motions:[]}:url.includes('refresh=1')?{entities:[]}:first?(first=false,new Promise(r=>{finish=r;})):{revision:2}});
   await cache.load();const old=cache.read(ART_API);await new Promise(r=>setImmediate(r));await cache.read(ART_API,{refresh:true});finish({revision:1});await old;assert.equal((await cache.read(ART_API)).revision,2);
 });
+
+test('numbered robot artwork stays distinct from the Dynamic Robot model',()=>{
+  const robot={...item,id:'RobotCompany:Robot01_IvoryEngine',pack:'DynamicRobot',package:'RobotCompany'};
+  const art={items:[robot]};
+  assert.deepEqual(filterArt(art,{query:'07.RobotCompany',pack:'DynamicRobot'}),[robot]);
+  assert.deepEqual(filterArt(art,{query:'09.DynamicRobot'}),[]);
+  assert.match(artCard(robot),/07.RobotCompany/);
+  assert.match(artCard(robot),/data-pack="DynamicRobot"/);
+});

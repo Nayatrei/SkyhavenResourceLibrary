@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
-import {createUnchartedArt,filterUncharted,unchartedState,unchartedMediaURL,UNCHARTED_API,DK4_API} from './skyhaven-uncharted-art.mjs';
-import {libraryScopes,assetScope,readState} from './skyhaven-library-state.mjs';
+import {createUnchartedArt,filterUncharted,unityCards,unchartedState,unchartedMediaURL,UNCHARTED_API,DK4_API} from './skyhaven-uncharted-art.mjs';
+import {libraryScopes,assetScope,readState,filterEntities} from './skyhaven-library-state.mjs';
 import {commandNavigation} from './skyhaven-command.mjs';
 
 const published=JSON.parse(readFileSync(new URL('../artwork/uncharted.json',import.meta.url)));
@@ -342,5 +342,31 @@ test('the Character Tales directory stays separate and joins nine pirate names b
   assert.match(host.querySelector('[data-uc-story-results]').textContent,/열전 검색 결과 1명/);
   host.querySelector('[data-uc-story-results]').click();
   assert.equal(host.querySelector('#uc-role').value,'story');
+  view.hide();d.window.close();
+});
+
+test('RPG_Lab pack filters retain Uncharted roles, links and preview scope',async()=>{
+  const packs=[['pack-91','91.Uncharted',100],['pack-92','92.Military Pack',35],['pack-93','93.Pirate Pack',29],['pack-94','94.Elvish',2],['pack-95','95.Dwarf',1]];
+  const ids=[],cards=unityCards(published);
+  for(const [unit,label,count] of packs){
+    const people=filterUncharted(published,{unit});
+    assert.equal(people.length,count,label);
+    const previews=cards.filter(card=>people.some(person=>person.id===card.unchartedId));
+    assert.deepEqual(filterEntities(cards,{query:label},'characters'),previews);
+    ids.push(...people.map(p=>p.id));
+    assert.deepEqual(filterUncharted(published,{query:label}).map(p=>p.id),people.map(p=>p.id));
+  }
+  assert.equal(new Set(ids).size,published.characters.length);
+  assert.ok(filterUncharted(published,{unit:'pack-93'}).some(p=>p.id==='uc-dk4-naval-025'));
+  assert.equal(filterUncharted(published,{unit:'pack-94',role:'navy'}).length,2);
+  assert.equal(filterUncharted(published,{unit:'pack-95',role:'pirate'}).length,1);
+  const {d,host,view,change}=setup(async()=>published);await view.render();
+  change('unit','pack-94');
+  assert.match(d.window.location.search,/ucUnit=pack-94/);
+  assert.equal(host.querySelectorAll('[data-uc-character]').length,2);
+  assert.equal(unchartedState(published,d.window.location.href).unit,'pack-94');
+  change('unit','pack-95');
+  assert.equal(host.querySelectorAll('[data-uc-character]').length,1);
+  assert.match(host.querySelector('[data-uc-character]').textContent,/95.Dwarf/);
   view.hide();d.window.close();
 });
