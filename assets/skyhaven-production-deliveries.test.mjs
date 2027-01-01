@@ -112,6 +112,23 @@ test('shared troop and Steampunk cards retain one model URL per identity across 
   }
 });
 
+test('shared characters keep their RPG_Lab pack when the live roster expands to 213',()=>{
+  const archive=shareSkyhavenArt(robots,uc);
+  const cards=sharedSkyhavenCards(uc);
+  const roster=includeSkyhavenInUncharted(uc,archive,cards);
+  const units=['pack-91','pack-92','pack-93','pack-94','pack-95'];
+  for(const unit of units){
+    assert.deepEqual(filterUncharted(roster,{unit}).map(p=>p.id),filterUncharted(uc,{unit}).map(p=>p.id));
+  }
+  for(const [query,count] of [['03.Steampunk_SQ',20],['05.FrontierGuild',14],['06.HarborTown',12]]){
+    assert.equal(filterUncharted(roster,{query}).length,count);
+  }
+  for(const [query,count] of [['94.Elvish',2],['95.Dwarf',1]]){
+    assert.equal(filterArt(archive,{query}).length,count);
+    assert.equal(filterEntities(cards,{query,scope:'skyhaven'},'characters').length,count);
+  }
+});
+
 test('the 46 realistic portraits are Uncharted-only and keep the existing card identity',async()=>{
   assert.equal(Object.keys(uc.realisticPortraits).length,46);
   const connected=connectProductionArt({entities:[]},robots);
