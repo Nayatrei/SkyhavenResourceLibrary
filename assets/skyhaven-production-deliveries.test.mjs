@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
 import {createUnchartedArt,filterUncharted,productionHTML,publicPreview,unityPreview,unityCards} from './skyhaven-uncharted-art.mjs';
 import {createCharacterArtArchive,filterArt} from './skyhaven-character-art.mjs';
-import {connectProductionArt} from './skyhaven-production-art.mjs';
+import {archivedRobotFinal,artModelLinks,connectProductionArt} from './skyhaven-production-art.mjs';
 import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs';
-import {filterEntities} from './skyhaven-library-state.mjs';
+import {filterEntities,visibleGroupLabels,packLabel} from './skyhaven-library-state.mjs';
 const read=name=>JSON.parse(readFileSync(new URL('../artwork/'+name,import.meta.url)));
 const uc=read('uncharted.json'),robots=read('catalog.json');
 function setup(hash){
@@ -64,6 +64,41 @@ test('modeling mode shows only delivered art; detail separates production state 
   assert.equal(host.querySelectorAll('dialog [data-art-mode=modeling]').length,1);
   view.hide();d.window.close();
 });
+test('visible department cards use 07 while the archived 09 model retains its identity',()=>{
+  const catalog=JSON.parse(readFileSync(new URL('../data/catalog.json',import.meta.url)));
+  const joined=connectProductionArt(catalog,robots);
+  const stored=joined.entities.find(e=>e.id==='character:DynamicRobot');
+  assert(stored.archivedRobot);
+  assert.equal(stored.group,'DynamicRobot');
+  assert.equal(stored.primaryVariant,'Dynamic_Robot_SD');
+  const visible=filterEntities(joined.entities,{group:'DynamicRobot'},'characters');
+  assert.equal(visible.length,10);
+  assert.equal(visibleGroupLabels(visible).get('DynamicRobot'),'07.RobotCompany');
+  assert.equal(packLabel(stored.group),'09.DynamicRobot');
+  assert.notEqual(packLabel('Economy4K'),packLabel('LegacyStudies'));
+  assert.deepEqual(filterEntities(joined.entities,{query:'07.RobotCompany'},'characters'),visible);
+  assert.deepEqual(filterEntities(joined.entities,{query:'09.DynamicRobot'},'characters'),[]);
+  assert(visible.every(e=>e.artOnly&&e.publishedModel&&!e.variants.length));
+});
+
+test('archived robot links resolve a single published final for the selected variant without substituting files',()=>{
+  const catalog=JSON.parse(readFileSync(new URL('../data/catalog.json',import.meta.url)));
+  const finals=robots.legacyRobotArt.map(item=>({id:item.assetId,name:item.identityId,group:item.pack,
+    factoryFinal:true,category:'characters',variants:[{id:'V01'}]}));
+  const {entities}=connectProductionArt({entities:[...catalog.entities,...finals]},robots);
+  const id='character:DynamicRobot';
+  for(const item of robots.legacyRobotArt){
+    const links=artModelLinks(item,entities);
+    assert.deepEqual(links.map(e=>e.id),[item.assetId]);
+    const result=archivedRobotFinal(entities,id,item.identityId);
+    if(item.identityId==='DynamicRobot'){assert.equal(result,undefined);continue;}
+    assert.equal(result.id,item.assetId);
+    assert.equal(archivedRobotFinal([...entities,{...result,id:'duplicate'}],id,item.identityId),undefined);
+    assert.equal(archivedRobotFinal(entities.filter(e=>e.id!==result.id),id,item.identityId),undefined);
+    assert.equal(archivedRobotFinal(entities,result.id,item.identityId),undefined);
+  }
+});
+
 test('Only ten departments appear in the robot collection and open exact team pages without fabricating embedded 3D',async()=>{
   const {d,host,options}=setup('?artPack=DynamicRobot#characters/art');
   const view=createCharacterArtArchive({...options,fetchJSON:async()=>robots});

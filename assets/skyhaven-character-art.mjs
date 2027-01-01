@@ -1,9 +1,7 @@
-import {inLibraryScope,packLabel} from './skyhaven-library-state.mjs?v=numbered-packs';
-import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=shared-roster';
+import {inLibraryScope,artPackLabel} from './skyhaven-library-state.mjs?v=numbered-card-groups';
+import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=numbered-card-groups';
 import {isWeapon,weaponTypes,weaponType,weaponTypeLabel} from './skyhaven-weapons.mjs';
 
-// Ten team robot portraits kept the old DynamicRobot archive filter.
-const artPackLabel=item=>item.contentPack||(item.id?.startsWith('RobotCompany:')?packLabel('RobotCompany'):packLabel(item.pack));
 const artPackage=item=>artPackLabel(item)===item.pack?item.package:artPackLabel(item);
 export const ART_API='/comfy/skyhaven/api/library/art-archive';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
