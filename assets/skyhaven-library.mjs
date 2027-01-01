@@ -5,13 +5,13 @@ import {loadGriffinCompanions} from './skyhaven-griffin-companions.mjs';
 import {loadKidsTidebreak,kidsTidebreakReviewHTML} from './skyhaven-kids-tidebreak.mjs?v=egypt-five-stone';
 import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
-import {humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=egypt-farm-shared';
+import {packLabel,humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=numbered-packs';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
-import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=shared-roster';
+import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=numbered-packs';
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
 import {connectProductionArt} from './skyhaven-production-art.mjs?v=shared-roster';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
-import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=shared-npc-model-status';
+import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=numbered-packs';
 import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs?v=shared-npc-model-status';
 import {reviewViews} from './skyhaven-genesis-chat-packs.mjs?v=20261128-series';
 import {createOwnedAssetList} from './skyhaven-owned-assets.mjs?v=20261119-navigation-v1';
@@ -118,10 +118,10 @@ function navigation(){
   const groups=collectionViews.has(activeView)?[
     ...filterEntities(data.entities,scopeOnly,category),...filterPacks(data.packs,scopeOnly,category),
   ].map(entry=>entry.group).filter(Boolean):[];
-  const collections=[...new Set(groups)].sort((a,b)=>a.localeCompare(b));
+  const collections=[...new Set(groups)].sort((a,b)=>packLabel(a).localeCompare(packLabel(b)));
   if(collectionViews.has(activeView)&&state.group&&!collections.includes(state.group)){state.group='';saveState();}
   $('collection-filter').hidden=collections.length<2;
-  $('collection-choice').innerHTML=[['','전체 컬렉션'],...collections.map(name=>[name,name])]
+  $('collection-choice').innerHTML=[['','전체 컬렉션'],...collections.map(name=>[name,packLabel(name)])]
     .map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join('');
   $('collection-choice').value=state.group;
 }
@@ -134,7 +134,8 @@ function cards(){
   const packs=filterPacks(data.packs,state,category);
   $('asset-count').textContent=`${entities.length+packs.length}개 자료`;
   const ordered=[...new Set([...entities,...packs].map(e=>e.group))];
-  $('asset-cards').innerHTML=ordered.map(group=>`<section class="collection"><h2>${esc(group)} <small>${entities.filter(e=>e.group===group).length+packs.filter(e=>e.group===group).length}</small></h2><div class="entity-grid">${entities.filter(e=>e.group===group).map(e=>`<button class="entity-card ${selected?.id===e.id?'selected':''}" data-entity="${esc(e.id)}"><div class="entity-image"${e.reviewCandidate||e.factoryFinal||e.artOnly||e.unchartedId||e.sharedPreview?' data-independent-source':''}>${e.cover?`<img ${mediaSrc(e.cover.url,e.reviewCandidate||e.artOnly||e.unchartedId||e.sharedPreview)} alt="${esc(e.name)}" loading="lazy">`:thumb(e.variants[0])}</div><strong>${esc(cleanName(e.name))}</strong><small>${e.unchartedId?esc(e.previewLabel):e.sharedPreview?'3D 모델·원화':e.artOnly?(e.publishedModel?'Live Office · 외부 모델 열람':e.status?.startsWith('의상 검수 중')?'의상 검수 중':'원화·제작 자료 · 모델 공개 대기'):e.factoryFinal?esc(finalLabel(e)):e.factoryReview?esc(reviewLabel(e)):e.variants.length>1?e.variants.length+'가지 형태':e.variants[0]?.rig==='Humanoid'?'Humanoid · 3D':e.variants[0]?.rig==='Static'?'정적 모델 · 검토 후보':'관련 자료 '+e.relatedCount}</small></button>`).join('')}${packs.filter(p=>p.group===group).map(p=>`<button class="entity-card pack-card" data-pack="${esc(p.id)}"><div class="entity-image">${p.cover?`<img ${mediaSrc(p.cover.url)} alt="${esc(p.name)} 팩" loading="lazy">`:'<span>▧</span>'}</div><strong>${esc(p.name)}</strong><small>${p.availability==='awaiting-install'?'설치 대기':(category==='characters'?(p.characterCount??p.count):(p.environmentCount??p.count)).toLocaleString()+' '+(category==='characters'?'캐릭터':'프리팹')} · 팩 열기 ↗${p.sourceStats?.maxTextureEdge?' · 최대 '+p.sourceStats.maxTextureEdge+'px':''}</small></button>`).join('')}</div></section>`).join('')||'<div class="empty">이 조건에 맞는 에셋이 없습니다.</div>';
+  if(category==='characters'||category==='companions')ordered.sort((a,b)=>packLabel(a).localeCompare(packLabel(b)));
+  $('asset-cards').innerHTML=ordered.map(group=>`<section class="collection"><h2>${esc(packLabel(group))} <small>${entities.filter(e=>e.group===group).length+packs.filter(e=>e.group===group).length}</small></h2><div class="entity-grid">${entities.filter(e=>e.group===group).map(e=>`<button class="entity-card ${selected?.id===e.id?'selected':''}" data-entity="${esc(e.id)}"><div class="entity-image"${e.reviewCandidate||e.factoryFinal||e.artOnly||e.unchartedId||e.sharedPreview?' data-independent-source':''}>${e.cover?`<img ${mediaSrc(e.cover.url,e.reviewCandidate||e.artOnly||e.unchartedId||e.sharedPreview)} alt="${esc(e.name)}" loading="lazy">`:thumb(e.variants[0])}</div><strong>${esc(cleanName(e.name))}</strong><small>${e.unchartedId?esc([e.contentPack,e.previewLabel].filter(Boolean).join(' · ')):e.sharedPreview?'3D 모델·원화':e.artOnly?(e.publishedModel?'Live Office · 외부 모델 열람':e.status?.startsWith('의상 검수 중')?'의상 검수 중':'원화·제작 자료 · 모델 공개 대기'):e.factoryFinal?esc(finalLabel(e)):e.factoryReview?esc(reviewLabel(e)):e.variants.length>1?e.variants.length+'가지 형태':e.variants[0]?.rig==='Humanoid'?'Humanoid · 3D':e.variants[0]?.rig==='Static'?'정적 모델 · 검토 후보':'관련 자료 '+e.relatedCount}</small></button>`).join('')}${packs.filter(p=>p.group===group).map(p=>`<button class="entity-card pack-card" data-pack="${esc(p.id)}"><div class="entity-image">${p.cover?`<img ${mediaSrc(p.cover.url)} alt="${esc(p.name)} 팩" loading="lazy">`:'<span>▧</span>'}</div><strong>${esc(p.name)}</strong><small>${p.availability==='awaiting-install'?'설치 대기':(category==='characters'?(p.characterCount??p.count):(p.environmentCount??p.count)).toLocaleString()+' '+(category==='characters'?'캐릭터':'프리팹')} · 팩 열기 ↗${p.sourceStats?.maxTextureEdge?' · 최대 '+p.sourceStats.maxTextureEdge+'px':''}</small></button>`).join('')}</div></section>`).join('')||'<div class="empty">이 조건에 맞는 에셋이 없습니다.</div>';
 }
 function shell(id){
   const title=category==='companions'?'크리처':'캐릭터';
@@ -167,7 +168,7 @@ function detailHeader(){
   const status=selected.kidsTidebreak&&variant?.rig==='Static'?(variant.name||selected.status):selected.status;
   const views=[...(!selected.artOnly?[category==='animations'?['motion','애니메이션']:['3d','3D 미리보기']]:[]),
     ...(selected.factoryFinal?[['captures','모델 앞·뒤']]:[]),['art','원화·초상화'],...(selected.kidsTidebreak?[['stages','단계·검수']]:selected.farmCompanion?[['review','단계·검수']]:selected.mythicPet||selected.griffinCompanion?[['review','검수·영상']]:!selected.artOnly?[['dialogue','대사']]:[]),['sources','버전·원본']];
-  return `${collectionViews.has(activeView)?`<a class="catalog-roster-back" href="#${category}">← 에셋 목록</a>`:''}<header class="asset-heading"><div><p class="eyebrow">${esc([selected.group,scopeLabel(assetScope(selected)),selected.factoryFinal?finalLabel(selected):selected.factoryReview?reviewLabel(selected):''].filter(Boolean).join(' · '))}</p><h2>${esc(cleanName(selected.name))}</h2>${status?`<p class="compatibility-note">${status==='review_candidate'?'검토 후보 · 사용자 외형 채택 대기':esc(status)}</p>`:''}</div><div class="asset-view-controls">${selected.variants.length>1?`<label>형태<select id="variant-choice">${selected.variants.map(v=>`<option value="${esc(v.id)}" ${variant?.id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>`:''}<label>상세 보기<select id="asset-view-choice">${views.map(([id,name])=>`<option value="${id}" ${tab===id?'selected':''}>${name}</option>`).join('')}</select></label></div></header>`;
+  return `${collectionViews.has(activeView)?`<a class="catalog-roster-back" href="#${category}">← 에셋 목록</a>`:''}<header class="asset-heading"><div><p class="eyebrow">${esc([selected.contentPack||packLabel(selected.group),scopeLabel(assetScope(selected)),selected.factoryFinal?finalLabel(selected):selected.factoryReview?reviewLabel(selected):''].filter(Boolean).join(' · '))}</p><h2>${esc(cleanName(selected.name))}</h2>${status?`<p class="compatibility-note">${status==='review_candidate'?'검토 후보 · 사용자 외형 채택 대기':esc(status)}</p>`:''}</div><div class="asset-view-controls">${selected.variants.length>1?`<label>형태<select id="variant-choice">${selected.variants.map(v=>`<option value="${esc(v.id)}" ${variant?.id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>`:''}<label>상세 보기<select id="asset-view-choice">${views.map(([id,name])=>`<option value="${id}" ${tab===id?'selected':''}>${name}</option>`).join('')}</select></label></div></header>`;
 }
 function sceneDetail(){
   const image=f=>f?`<figure class="pack-scene"><img class="scene-preview" ${mediaSrc(f.url)} alt="${esc(selected.name)} 배경 미리보기"><figcaption>${esc(f.path)}</figcaption></figure>`:'';

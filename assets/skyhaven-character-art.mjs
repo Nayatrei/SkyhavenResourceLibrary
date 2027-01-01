@@ -1,7 +1,10 @@
-import {inLibraryScope} from './skyhaven-library-state.mjs?v=20261119-navigation-v1';
+import {inLibraryScope,packLabel} from './skyhaven-library-state.mjs?v=numbered-packs';
 import {artMatchesEntity,artModelLinks} from './skyhaven-production-art.mjs?v=shared-roster';
 import {isWeapon,weaponTypes,weaponType,weaponTypeLabel} from './skyhaven-weapons.mjs';
 
+// Ten team robot portraits kept the old DynamicRobot archive filter.
+const artPackLabel=(item)=>item.id?.startsWith('RobotCompany:')?packLabel('RobotCompany'):packLabel(item.pack);
+const artPackage=item=>artPackLabel(item)===item.pack?item.package:artPackLabel(item);
 export const ART_API='/comfy/skyhaven/api/library/art-archive';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const media=(file,alt,hosted,original=false,slot=null)=>`<span class="character-art-image${slot?' character-art-crop':''}"><span class="character-art-placeholder" aria-hidden="true">◇</span><img ${hosted&&file.storage!=='site'?'data-live-src':'src'}="${esc(file.url)}" alt="${esc(alt)}" loading="${original?'eager':'lazy'}" ${original?'fetchpriority="high"':''} decoding="async"${slot?` style="position:absolute;width:200%;height:500%;max-width:none;object-fit:fill;left:-${(slot.column-1)*100}%;top:-${(slot.row-1)*100}%"`:''}></span>`;
@@ -9,10 +12,10 @@ const previewLabel=item=>item.previewKind==='model-capture'?'모델 캡처':'원
 const href=(file,hosted)=>`${hosted&&file.storage!=='site'?'data-live-href':'href'}="${esc(file.url)}"`;
 export function filterArt(catalog,{query='',pack='',scope='all',view='all',type=''}={}){
   const words=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return (catalog.items||[]).filter(item=>(view==='all'||(view==='weapons'?isWeapon(item):!isWeapon(item)))&&(!type||weaponType(item)===type)&&inLibraryScope(item,scope)&&(!pack||item.pack===pack)&&words.every(word=>[item.id,item.name,item.nameKo,item.identityId,item.description,item.package,item.role,item.status,item.version,isWeapon(item)?weaponTypeLabel(item):''].join(' ').toLocaleLowerCase().includes(word)));
+  return (catalog.items||[]).filter(item=>(view==='all'||(view==='weapons'?isWeapon(item):!isWeapon(item)))&&(!type||weaponType(item)===type)&&inLibraryScope(item,scope)&&(!pack||item.pack===pack)&&words.every(word=>[item.id,item.name,item.nameKo,artPackLabel(item),item.identityId,item.description,item.package,item.role,item.status,item.version,isWeapon(item)?weaponTypeLabel(item):''].join(' ').toLocaleLowerCase().includes(word)));
 }
 export function artCard(item,{hosted=false}={}){
-  return `<article class="character-art-card" data-pack="${esc(item.pack)}"><button type="button" data-art-open="${esc(item.id)}" aria-label="${esc(item.name)} ${previewLabel(item)} 확대">${media(item.preview,item.name+' · '+item.package,hosted,false,item.slot)}<span class="character-art-copy"><small>${esc(item.package)}</small><strong>${esc(item.kind==='equipment'?item.identityId:item.name)}</strong>${item.nameKo?`<span>${esc(item.nameKo)}</span>`:''}<span>${esc(item.role)}</span><span class="character-art-status" data-approval="${esc(item.approvalKind||'curated')}">${esc(item.status||'기존 비교 자료')}</span></span></button></article>`;
+  return `<article class="character-art-card" data-pack="${esc(item.pack)}"><button type="button" data-art-open="${esc(item.id)}" aria-label="${esc(item.name)} ${previewLabel(item)} 확대">${media(item.preview,item.name+' · '+item.package,hosted,false,item.slot)}<span class="character-art-copy"><small>${esc(artPackage(item))}</small><strong>${esc(item.kind==='equipment'?item.identityId:item.name)}</strong>${item.nameKo?`<span>${esc(item.nameKo)}</span>`:''}<span>${esc(item.role)}</span><span class="character-art-status" data-approval="${esc(item.approvalKind||'curated')}">${esc(item.status||'기존 비교 자료')}</span></span></button></article>`;
 }
 export function artComparison(caseData,{hosted=false}={}){
   const side=(key,title)=>`<figure>${media(caseData[key].preview,caseData.name+' '+title,hosted)}<figcaption>${title} · ${esc(caseData[key].version)}</figcaption></figure>`;
@@ -45,7 +48,7 @@ export function createCharacterArtArchive({host,fetchJSON,isActive,hosted=false,
     const comparisons=(catalog.comparisons||[]).filter(caseData=>caseData.id===item.id);
     const models=artModelLinks(item,getEntities());
     const links=models.length?models.map(entity=>`<a href="#characters/${encodeURIComponent(entity.id)}">${esc(entity.factoryFinal?'최종 FBX':entity.factoryReview?'검토 모델':'기존 모델')} ${esc(entity.productionVersion||'')} ${esc(entity.quality||'')} ↗</a>`).join(''):view==='weapons'&&item.unity?'':item.assetId?`<a href="#characters/${encodeURIComponent(item.assetId)}">${item.unity||item.identityId?'제작 상태 보기':'3D 캐릭터 보기'} ↗</a>`:'<span>연결된 3D 모델 없음</span>';
-    dialog.innerHTML=`<header><div><small>${esc(item.package)}</small><h2 id="character-art-title">${esc(item.name)}</h2></div><button type="button" data-art-close aria-label="원화 미리보기 닫기">×</button></header><div class="character-art-dialog-scroll">${media(item.original,item.name+' '+(item.previewKind==='model-capture'?'모델 캡처':'선정 원화'),hosted,true)}<div class="character-art-inspector"><p>${esc(item.role)} · ${item.width} × ${item.height}</p><strong class="character-art-status" data-approval="${esc(item.approvalKind)}">${esc(item.status)}</strong><p>${esc(item.reason)}</p><small>버전: ${esc(item.version)} · 원화 선정과 3D·리그 검증은 별개입니다.</small>${sourceNote()}<div class="character-art-actions"><a ${href(item.original,hosted)} download="${esc(item.original.path.split('/').at(-1))}">원본 이미지 ↓</a>${item.assetId?`<a href="#characters/${encodeURIComponent(item.assetId)}">3D 캐릭터 보기 ↗</a>`:'<span>연결된 3D 모델 없음</span>'}</div></div>${comparisons.map(caseData=>artComparison(caseData,{hosted})).join('')}</div>`;
+    dialog.innerHTML=`<header><div><small>${esc(artPackage(item))}</small><h2 id="character-art-title">${esc(item.name)}</h2></div><button type="button" data-art-close aria-label="원화 미리보기 닫기">×</button></header><div class="character-art-dialog-scroll">${media(item.original,item.name+' '+(item.previewKind==='model-capture'?'모델 캡처':'선정 원화'),hosted,true)}<div class="character-art-inspector"><p>${esc(item.role)} · ${item.width} × ${item.height}</p><strong class="character-art-status" data-approval="${esc(item.approvalKind)}">${esc(item.status)}</strong><p>${esc(item.reason)}</p><small>버전: ${esc(item.version)} · 원화 선정과 3D·리그 검증은 별개입니다.</small>${sourceNote()}<div class="character-art-actions"><a ${href(item.original,hosted)} download="${esc(item.original.path.split('/').at(-1))}">원본 이미지 ↓</a>${item.assetId?`<a href="#characters/${encodeURIComponent(item.assetId)}">3D 캐릭터 보기 ↗</a>`:'<span>연결된 3D 모델 없음</span>'}</div></div>${comparisons.map(caseData=>artComparison(caseData,{hosted})).join('')}</div>`;
     const actions=dialog.querySelector('.character-art-actions');
     for(const old of [...actions.children].slice(1))old.remove();
     actions.insertAdjacentHTML('beforeend',links);
@@ -91,7 +94,11 @@ export function createCharacterArtArchive({host,fetchJSON,isActive,hosted=false,
     dialog?.remove();dialog=null;
     const scoped=filterArt(catalog,{scope,view}),rows=filterArt(catalog,{query,pack,scope,view,type:view==='weapons'?type:''});
     const packs=Object.entries(catalog.packs).filter(([id])=>scoped.some(item=>item.pack===id));
-    const filter=packs.length?`<label class="catalog-field">컬렉션<select id="art-pack-choice"><option value="">전체 컬렉션</option>${packs.map(([id,group])=>`<option value="${esc(id)}" ${id===pack?'selected':''}>${esc(group.name)}</option>`).join('')}</select></label>`:'';
+    const namedPacks=packs.map(([id,group])=>{
+      const labels=[...new Set(scoped.filter(item=>item.pack===id).map(artPackLabel))];
+      return [id,labels.length===1&&labels[0]!==id?labels[0]:group.name];
+    });
+    const filter=packs.length?`<label class="catalog-field">컬렉션<select id="art-pack-choice"><option value="">전체 컬렉션</option>${namedPacks.map(([id,label])=>`<option value="${esc(id)}" ${id===pack?'selected':''}>${esc(label)}</option>`).join('')}</select></label>`:'';
     const buttons=(values,current,attribute,all)=>`<button type="button" ${attribute}="" aria-pressed="${!current}">${all}</button>${values.map(([id,label,count])=>`<button type="button" ${attribute}="${esc(id)}" aria-pressed="${current===id}">${esc(label)}${count!=null?' · '+count:''}</button>`).join('')}`;
     const typeItems=filterArt(catalog,{scope,view,pack});
     const weaponFilters=view==='weapons'?`<search aria-label="무기 필터"><div class="character-art-filters weapon-types" role="group" aria-label="무기 유형">${buttons(weaponTypes.map(([id,label])=>[id,label,typeItems.filter(item=>weaponType(item)===id).length]).filter(([id,,count])=>count||id===type),type,'data-weapon-type','전체 무기')}</div><div class="character-art-filters weapon-pack-filters" role="group" aria-label="무기 컬렉션">${buttons(packs.map(([id,group])=>[id,group.name]),pack,'data-weapon-pack','모든 컬렉션')}</div></search>`:'';

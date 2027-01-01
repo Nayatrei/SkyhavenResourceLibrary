@@ -1,5 +1,16 @@
 export const humanoidMotion=v=>v?.rig==='Humanoid'||v?.webRig?.humanoid===true;
 export const libraryScopes=[['all','All'],['skyhaven','Skyhaven'],['purchased','Purchased'],['remake','Arcturus'],['uncharted','Uncharted'],['dk4','DK'],['kids-tidebreak','AncientEgypt'],['farm-animal-companions','Farm Animal Companions']];
+// A presentation label never replaces a catalog group, variant ID or filter value.
+const packLabels={Village:'01.Village',BanditCamp:'02.BanditCamp_SQ',SteampunkTown:'03.Steampunk_SQ',
+  RoyalCourt:'04.RoyalCourt',RoyalCourtV2:'04.RoyalCourt · V2',FrontierGuild:'05.FrontierGuild',
+  HarborTown:'06.HarborTown',RobotCompany:'07.RobotCompany',Companion:'08.Companions','Uncharted Griffins':'08.Companions · Uncharted Griffins',DynamicRobot:'09.DynamicRobot',
+  'Farm Animal Companions':'11.Creatures · Farm Animal Companions','Uncharted Mythic Pets':'11.Creatures · Myth Creature',
+  FrontierGuildStudies:'14.Legacy · Frontier Guild Studies',DK4RoyalCourtV2:'21.DK4 · Royal Court V2',LegacyStudies:'90.LegacyStudies',Economy4K:'90.LegacyStudies',
+  'Uncharted Chronicle':'91–95 · Uncharted Chronicle'};
+export function packLabel(name){
+  if(/^AncientEgypt(?: · |$)/.test(name))return '22.KidsTidebreak · '+name;
+  return Object.hasOwn(packLabels,name)?packLabels[name]:name;
+}
 const legacyScopes={skyhaven:'skyhaven',companion:'skyhaven',legends:'skyhaven',shared:'purchased'};
 const arcturus=/^arcturus(?:[ _-]|$)/i;
 const externalOrigins=/POLYGON 색인|AssetOrigin productId|UnrealToUnity prefab catalog|Dekogon ResourceCatalog/i;
@@ -69,7 +80,7 @@ export function readState(url){
   return {scope,query:p.get('q')||'',group:(p.get('group')||'').replace(/^Kids Tidebreak · /,'AncientEgypt · '),motionQuery:p.get('motion')||'',motionPack:p.get('pack')||'',motionLabel:p.get('motionCategory')||'',variant:p.get('variant')||''};
 }
 export function filterEntities(entities,{scope='all',query='',group=''},category){
-  return entities.filter(e=>!e.archivedRobot&&!e.hiddenFromRoster&&e.category===category&&inLibraryScope(e,scope)&&(!group||e.group===group)&&matches([e.name,e.group,e.aliases],query));
+  return entities.filter(e=>!e.archivedRobot&&!e.hiddenFromRoster&&e.category===category&&inLibraryScope(e,scope)&&(!group||e.group===group)&&matches([e.name,e.group,e.contentPack||packLabel(e.group),e.aliases],query));
 }
 export function filterPacks(packs,{scope='all',query='',group=''},category){
   return packs.filter(pack=>packInSection(pack,category)&&inLibraryScope(pack,scope)&&(!group||pack.group===group)&&matchesPack(pack,query,category));
