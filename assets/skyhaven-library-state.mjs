@@ -5,11 +5,22 @@ const packLabels={Village:'01.Village',BanditCamp:'02.BanditCamp_SQ',SteampunkTo
   RoyalCourt:'04.RoyalCourt',RoyalCourtV2:'04.RoyalCourt · V2',FrontierGuild:'05.FrontierGuild',
   HarborTown:'06.HarborTown',RobotCompany:'07.RobotCompany',Companion:'08.Companions','Uncharted Griffins':'08.Companions · Uncharted Griffins',DynamicRobot:'09.DynamicRobot',
   'Farm Animal Companions':'11.Creatures · Farm Animal Companions','Uncharted Mythic Pets':'11.Creatures · Myth Creature',
-  FrontierGuildStudies:'14.Legacy · Frontier Guild Studies',DK4RoyalCourtV2:'21.DK4 · Royal Court V2',LegacyStudies:'90.LegacyStudies',Economy4K:'90.LegacyStudies',
+  FrontierGuildStudies:'14.Legacy · Frontier Guild Studies',DK4RoyalCourtV2:'21.DK4 · Royal Court V2',LegacyStudies:'90.LegacyStudies',Economy4K:'90.LegacyStudies · Economy4K',
   'Uncharted Chronicle':'91–95 · Uncharted Chronicle'};
 export function packLabel(name){
   if(/^AncientEgypt(?: · |$)/.test(name))return '22.KidsTidebreak · '+name;
   return Object.hasOwn(packLabels,name)?packLabels[name]:name;
+}
+// Department portraits still use the original DynamicRobot archive key.
+export const artPackLabel=item=>item.contentPack||(item.id?.startsWith('RobotCompany:')?packLabel('RobotCompany'):packLabel(item.pack));
+export function visibleGroupLabels(entries){
+  const labels=new Map();
+  for(const {group,contentPack} of entries){
+    if(!group)continue;
+    const current=contentPack||packLabel(group);
+    labels.set(group,labels.has(group)&&labels.get(group)!==current?packLabel(group):current);
+  }
+  return labels;
 }
 const legacyScopes={skyhaven:'skyhaven',companion:'skyhaven',legends:'skyhaven',shared:'purchased'};
 const arcturus=/^arcturus(?:[ _-]|$)/i;

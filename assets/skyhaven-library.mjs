@@ -5,11 +5,11 @@ import {loadGriffinCompanions} from './skyhaven-griffin-companions.mjs';
 import {loadKidsTidebreak,kidsTidebreakReviewHTML} from './skyhaven-kids-tidebreak.mjs?v=egypt-five-stone';
 import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
-import {packLabel,humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=numbered-packs';
+import {visibleGroupLabels,packLabel,humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=numbered-card-groups';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
-import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=numbered-shared-packs';
+import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=numbered-card-groups';
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
-import {connectProductionArt} from './skyhaven-production-art.mjs?v=shared-roster';
+import {archivedRobotFinal,connectProductionArt} from './skyhaven-production-art.mjs?v=numbered-card-groups';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
 import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=numbered-shared-packs';
 import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs?v=numbered-shared-packs';
@@ -115,13 +115,13 @@ function navigation(){
   $('scope-filters').hidden=['owned','agents','manual','maintenance','weapons'].includes(category);
   $('search').placeholder=dk4ArtRoute()?'DK 인물·Actor 번호 검색':unchartedArtRoute()?'Uncharted 인물 검색':chatArtRoute()?'GenesisChat 자료 검색':weaponsRoute()?'무기 유형·이름·ID 검색':category==='owned'?'보유 에셋 검색':'에셋, 컬렉션 검색';
   const scopeOnly={scope:state.scope};
-  const groups=collectionViews.has(activeView)?[
+  const labels=visibleGroupLabels(collectionViews.has(activeView)?[
     ...filterEntities(data.entities,scopeOnly,category),...filterPacks(data.packs,scopeOnly,category),
-  ].map(entry=>entry.group).filter(Boolean):[];
-  const collections=[...new Set(groups)].sort((a,b)=>packLabel(a).localeCompare(packLabel(b)));
+  ]:[]);
+  const collections=[...labels.keys()].sort((a,b)=>labels.get(a).localeCompare(labels.get(b)));
   if(collectionViews.has(activeView)&&state.group&&!collections.includes(state.group)){state.group='';saveState();}
   $('collection-filter').hidden=collections.length<2;
-  $('collection-choice').innerHTML=[['','전체 컬렉션'],...collections.map(name=>[name,packLabel(name)])]
+  $('collection-choice').innerHTML=[['','전체 컬렉션'],...collections.map(name=>[name,labels.get(name)])]
     .map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join('');
   $('collection-choice').value=state.group;
 }
@@ -133,9 +133,10 @@ function cards(){
   const entities=filterEntities(data.entities,state,category);
   const packs=filterPacks(data.packs,state,category);
   $('asset-count').textContent=`${entities.length+packs.length}개 자료`;
-  const ordered=[...new Set([...entities,...packs].map(e=>e.group))];
-  if(category==='characters'||category==='companions')ordered.sort((a,b)=>packLabel(a).localeCompare(packLabel(b)));
-  $('asset-cards').innerHTML=ordered.map(group=>`<section class="collection"><h2>${esc(packLabel(group))} <small>${entities.filter(e=>e.group===group).length+packs.filter(e=>e.group===group).length}</small></h2><div class="entity-grid">${entities.filter(e=>e.group===group).map(e=>`<button class="entity-card ${selected?.id===e.id?'selected':''}" data-entity="${esc(e.id)}"><div class="entity-image"${e.reviewCandidate||e.factoryFinal||e.artOnly||e.unchartedId||e.sharedPreview?' data-independent-source':''}>${e.cover?`<img ${mediaSrc(e.cover.url,e.reviewCandidate||e.artOnly||e.unchartedId||e.sharedPreview)} alt="${esc(e.name)}" loading="lazy">`:thumb(e.variants[0])}</div><strong>${esc(cleanName(e.name))}</strong><small>${e.unchartedId?esc([e.contentPack,e.previewLabel].filter(Boolean).join(' · ')):e.sharedPreview?esc([e.contentPack,'3D 모델·원화'].filter(Boolean).join(' · ')):e.artOnly?(e.publishedModel?'Live Office · 외부 모델 열람':e.status?.startsWith('의상 검수 중')?'의상 검수 중':'원화·제작 자료 · 모델 공개 대기'):e.factoryFinal?esc(finalLabel(e)):e.factoryReview?esc(reviewLabel(e)):e.variants.length>1?e.variants.length+'가지 형태':e.variants[0]?.rig==='Humanoid'?'Humanoid · 3D':e.variants[0]?.rig==='Static'?'정적 모델 · 검토 후보':'관련 자료 '+e.relatedCount}</small></button>`).join('')}${packs.filter(p=>p.group===group).map(p=>`<button class="entity-card pack-card" data-pack="${esc(p.id)}"><div class="entity-image">${p.cover?`<img ${mediaSrc(p.cover.url)} alt="${esc(p.name)} 팩" loading="lazy">`:'<span>▧</span>'}</div><strong>${esc(p.name)}</strong><small>${p.availability==='awaiting-install'?'설치 대기':(category==='characters'?(p.characterCount??p.count):(p.environmentCount??p.count)).toLocaleString()+' '+(category==='characters'?'캐릭터':'프리팹')} · 팩 열기 ↗${p.sourceStats?.maxTextureEdge?' · 최대 '+p.sourceStats.maxTextureEdge+'px':''}</small></button>`).join('')}</div></section>`).join('')||'<div class="empty">이 조건에 맞는 에셋이 없습니다.</div>';
+  const labels=visibleGroupLabels([...entities,...packs]);
+  const ordered=[...labels.keys()];
+  if(category==='characters'||category==='companions')ordered.sort((a,b)=>labels.get(a).localeCompare(labels.get(b)));
+  $('asset-cards').innerHTML=ordered.map(group=>`<section class="collection"><h2>${esc(labels.get(group))} <small>${entities.filter(e=>e.group===group).length+packs.filter(e=>e.group===group).length}</small></h2><div class="entity-grid">${entities.filter(e=>e.group===group).map(e=>`<button class="entity-card ${selected?.id===e.id?'selected':''}" data-entity="${esc(e.id)}"><div class="entity-image"${e.reviewCandidate||e.factoryFinal||e.artOnly||e.unchartedId||e.sharedPreview?' data-independent-source':''}>${e.cover?`<img ${mediaSrc(e.cover.url,e.reviewCandidate||e.artOnly||e.unchartedId||e.sharedPreview)} alt="${esc(e.name)}" loading="lazy">`:thumb(e.variants[0])}</div><strong>${esc(cleanName(e.name))}</strong><small>${e.unchartedId?esc([e.contentPack,e.previewLabel].filter(Boolean).join(' · ')):e.sharedPreview?esc([e.contentPack,'3D 모델·원화'].filter(Boolean).join(' · ')):e.artOnly?(e.publishedModel?'Live Office · 외부 모델 열람':e.status?.startsWith('의상 검수 중')?'의상 검수 중':'원화·제작 자료 · 모델 공개 대기'):e.factoryFinal?esc(finalLabel(e)):e.factoryReview?esc(reviewLabel(e)):e.variants.length>1?e.variants.length+'가지 형태':e.variants[0]?.rig==='Humanoid'?'Humanoid · 3D':e.variants[0]?.rig==='Static'?'정적 모델 · 검토 후보':'관련 자료 '+e.relatedCount}</small></button>`).join('')}${packs.filter(p=>p.group===group).map(p=>`<button class="entity-card pack-card" data-pack="${esc(p.id)}"><div class="entity-image">${p.cover?`<img ${mediaSrc(p.cover.url)} alt="${esc(p.name)} 팩" loading="lazy">`:'<span>▧</span>'}</div><strong>${esc(p.name)}</strong><small>${p.availability==='awaiting-install'?'설치 대기':(category==='characters'?(p.characterCount??p.count):(p.environmentCount??p.count)).toLocaleString()+' '+(category==='characters'?'캐릭터':'프리팹')} · 팩 열기 ↗${p.sourceStats?.maxTextureEdge?' · 최대 '+p.sourceStats.maxTextureEdge+'px':''}</small></button>`).join('')}</div></section>`).join('')||'<div class="empty">이 조건에 맞는 에셋이 없습니다.</div>';
 }
 function shell(id){
   const title=category==='companions'?'크리처':'캐릭터';
@@ -206,7 +207,18 @@ async function detail(){
         const first=recommendedMotions(candidateMotions(motions,variant,{query:state.motionQuery,pack:state.motionPack,label:state.motionLabel}),variant)[0];
         if(first)await applyMotion(first.motion);
       }
-    }catch(error){if(!signal.aborted){content.querySelector('.compatibility-note').textContent=error.message;}}
+    }catch(error){
+      if(signal.aborted)return;
+      const note=content.querySelector('.compatibility-note');
+      note.textContent=error.message;
+      const current=archivedRobotFinal(data.entities,selected.id,variant.id);
+      if(current){
+        const link=document.createElement('a');
+        link.href='#characters/'+encodeURIComponent(current.id);
+        link.textContent=current.name+' · '+finalLabel(current)+' 열기 ↗';
+        note.append(' ',link);
+      }
+    }
   }else if(tab==='review'&&(selected.mythicPet||selected.griffinCompanion||selected.farmCompanion)){
     content.innerHTML=selected.farmCompanion?farmReviewHTML(selected,variant):companionReviewHTML(selected);
   }else if(tab==='stages'&&selected.kidsTidebreak){
