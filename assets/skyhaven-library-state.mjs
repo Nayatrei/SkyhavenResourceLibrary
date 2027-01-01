@@ -3,7 +3,7 @@ export const libraryScopes=[['all','All'],['skyhaven','Skyhaven'],['purchased','
 // A presentation label never replaces a catalog group, variant ID or filter value.
 const packLabels={Village:'01.Village',BanditCamp:'02.BanditCamp_SQ',SteampunkTown:'03.Steampunk_SQ',
   RoyalCourt:'04.RoyalCourt',RoyalCourtV2:'04.RoyalCourt · V2',FrontierGuild:'05.FrontierGuild',
-  HarborTown:'06.HarborTown',RobotCompany:'07.RobotCompany',Companion:'08.Companions','Uncharted Griffins':'08.Companions · Uncharted Griffins',DynamicRobot:'09.DynamicRobot',
+  HarborTown:'06.HarborTown',RobotCompany:'07.RobotCompany',Companion:'08.Companions',Companions:'08.Companions','Uncharted Griffins':'08.Companions · Uncharted Griffins',DynamicRobot:'09.DynamicRobot',
   'Farm Animal Companions':'11.Creatures · Farm Animal Companions','Uncharted Mythic Pets':'11.Creatures · Myth Creature',
   FrontierGuildStudies:'14.Legacy · Frontier Guild Studies',DK4RoyalCourtV2:'21.DK4 · Royal Court V2',LegacyStudies:'90.LegacyStudies',Economy4K:'90.LegacyStudies · Economy4K',
   'Uncharted Chronicle':'91–95 · Uncharted Chronicle'};
@@ -26,11 +26,14 @@ const legacyScopes={skyhaven:'skyhaven',companion:'skyhaven',legends:'skyhaven',
 const arcturus=/^arcturus(?:[ _-]|$)/i;
 const externalOrigins=/POLYGON 색인|AssetOrigin productId|UnrealToUnity prefab catalog|Dekogon ResourceCatalog/i;
 const externalGroups=new Set(['POLYGON','DETAILED','Dekogon','Laya Design','Epic Games']);
+// These final-only groups have no matching active portrait to replace the default game.
+const skyhavenFinalPacks=new Set(['DynamicRobot','Companions','LegacyStudies']);
 const skyhavenArtPacks=new Set(['RoyalCourt','RoyalCourtV2','BanditWeapons','BanditVillage']);
 
 export function assetScope(item) {
   if(item.game==='dk4'||/(^|:)dk4-/i.test(item.id||'')||/^DK4/i.test(item.group||''))return 'dk4';
   if(['uncharted','uncharted-chronicle'].includes(item.game))return 'uncharted';
+  if(item.factoryFinal&&item.libraryScope==='remake'&&item.game==='skyhaven'&&skyhavenFinalPacks.has(item.group))return 'skyhaven';
   if(libraryScopes.some(([id])=>id!=='all'&&item.libraryScope===id))return item.libraryScope;
   const path=String(item.resourcePath||item.path||item.root||'').replaceAll('\\','/');
   const segments=path.split('/');
