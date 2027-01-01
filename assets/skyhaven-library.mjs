@@ -5,7 +5,7 @@ import {loadGriffinCompanions} from './skyhaven-griffin-companions.mjs';
 import {loadKidsTidebreak,kidsTidebreakReviewHTML} from './skyhaven-kids-tidebreak.mjs?v=egypt-five-stone';
 import {factoryReviewCatalog,reviewLabel,loadFactoryReviews} from './skyhaven-factory-reviews.mjs?v=20261203-static-review';
 import {factoryCatalog,finalLabel,loadFactoryFinals} from './skyhaven-factory-finals.mjs?v=20261203-static-review';
-import {visibleGroupLabels,packLabel,humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=numbered-card-groups';
+import {visibleGroupLabels,packLabel,humanoidMotion,libraryScopes,assetScope,inLibraryScope,cleanName,matches,filterPacks,filterPackItems,formatBytes,sortPackItems,candidateMotions,rankMotions,recommendedMotions,readState,filterEntities,smokeMotions} from './skyhaven-library-state.mjs?v=numbered-final-scopes';
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
 import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=numbered-card-groups';
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';

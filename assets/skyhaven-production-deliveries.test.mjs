@@ -6,7 +6,7 @@ import {createUnchartedArt,filterUncharted,productionHTML,publicPreview,unityPre
 import {createCharacterArtArchive,filterArt} from './skyhaven-character-art.mjs';
 import {archivedRobotFinal,artModelLinks,connectProductionArt} from './skyhaven-production-art.mjs';
 import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs';
-import {filterEntities,visibleGroupLabels,packLabel} from './skyhaven-library-state.mjs';
+import {assetScope,filterEntities,visibleGroupLabels,packLabel} from './skyhaven-library-state.mjs';
 const read=name=>JSON.parse(readFileSync(new URL('../artwork/'+name,import.meta.url)));
 const uc=read('uncharted.json'),robots=read('catalog.json');
 function setup(hash){
@@ -64,6 +64,20 @@ test('modeling mode shows only delivered art; detail separates production state 
   assert.equal(host.querySelectorAll('dialog [data-art-mode=modeling]').length,1);
   view.hide();d.window.close();
 });
+test('Skyhaven finals without current portrait cards use their own game and pack labels',()=>{
+  const common={category:'characters',game:'skyhaven',libraryScope:'remake',factoryFinal:true};
+  const groups=['DynamicRobot','Companions','LegacyStudies'];
+  const items=groups.map(group=>({...common,group}));
+  assert.deepEqual(items.map(assetScope),['skyhaven','skyhaven','skyhaven']);
+  assert.deepEqual(items.map(e=>packLabel(e.group)),['09.DynamicRobot','08.Companions','90.LegacyStudies']);
+  assert.deepEqual(filterEntities(items,{scope:'skyhaven',query:'08.Companions'},'characters'),[items[1]]);
+  assert.deepEqual(filterEntities(items,{scope:'remake'},'characters'),[]);
+  assert.equal(assetScope({...items[0],factoryFinal:false}),'remake');
+  assert.equal(assetScope({...items[0],game:undefined}),'remake');
+  assert.equal(assetScope({...items[1],game:'uncharted'}),'uncharted');
+  assert.equal(assetScope({...common,group:'Other'}),'remake');
+});
+
 test('visible department cards use 07 while the archived 09 model retains its identity',()=>{
   const catalog=JSON.parse(readFileSync(new URL('../data/catalog.json',import.meta.url)));
   const joined=connectProductionArt(catalog,robots);
