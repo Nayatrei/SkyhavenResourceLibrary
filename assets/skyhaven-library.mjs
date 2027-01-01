@@ -9,7 +9,7 @@ import {visibleGroupLabels,packLabel,humanoidMotion,libraryScopes,assetScope,inL
 import {createCatalogCache} from './skyhaven-library-cache.mjs?v=20261028-art-v1';
 import {ART_API,createCharacterArtArchive,linkedArt} from './skyhaven-character-art.mjs?v=numbered-card-groups';
 import {legacyWeaponsURL} from './skyhaven-weapons.mjs';
-import {archivedRobotFinal,connectProductionArt} from './skyhaven-production-art.mjs?v=numbered-card-groups';
+import {archivedRobotFinal,connectProductionArt} from './skyhaven-production-art.mjs?v=robot-preview-links';
 import {createGenesisChatArt} from './skyhaven-genesis-chat-art.mjs?v=20261128-series';
 import {createUnchartedArt,UNCHARTED_API,unityCards} from './skyhaven-uncharted-art.mjs?v=numbered-shared-packs';
 import {shareSkyhavenArt,sharedSkyhavenCards,includeSkyhavenInUncharted} from './skyhaven-shared-characters.mjs?v=numbered-shared-packs';
@@ -185,6 +185,14 @@ async function detail(){
   if(tab==='3d'||tab==='motion'){
     if(!variant){content.innerHTML=selected.category==='environments'?sceneDetail():'<p>대표 모델 연결을 확인해야 합니다. 버전·원본에서 자료를 볼 수 있습니다.</p>';return;}
     content.innerHTML=`<div class="asset-preview-grid"><div class="asset-model-column"><div class="model-preview-host" id="library-viewer">${loadingMarkup}</div><div class="preview-primary-actions"><button data-copy="${esc(variant.model.projectRelativePath||variant.model.path)}">경로 복사</button><button id="copy-asset-reference">참조 복사 ↗</button><a ${variant.factoryFinal?`href="${esc(variant.model.url)}"`:sourceHref(variant.model.url,variant.reviewCandidate||selected.sharedPreview)} download>${variant.model.extension.toUpperCase()}·원본 ↓</a><button id="cancel-preview">로딩·재생 중단</button></div><p class="compatibility-note">${esc(variant.compatibility?.note||'모션별 호환 여부는 재생해서 확인하세요.')}</p><details class="source-locator"><summary>모델 위치·GUID</summary>${pathRow('프로젝트 상대 경로',variant.model.projectRelativePath||variant.model.path)}${pathRow('Unity GUID',variant.model.guid)}${pathRow('이 컴퓨터의 확인된 위치',variant.model.localPath)}</details></div><aside id="inline-motions" class="asset-motion-column"></aside></div>`;
+    // The viewer reports file errors inside its own pane, so this link must not depend on a thrown error.
+    const current=archivedRobotFinal(data.entities,selected.id,variant.id);
+    if(current){
+      const link=document.createElement('a');
+      link.href='#characters/'+encodeURIComponent(current.id);
+      link.textContent=current.name+' · '+finalLabel(current)+' 열기 ↗';
+      content.querySelector('.preview-primary-actions').prepend(link);
+    }
     $('copy-asset-reference').onclick=()=>copy(reference(selected,variant));
     $('cancel-preview').onclick=()=>{stop();toast('미리보기를 중단했습니다. 에셋을 다시 선택하면 재개됩니다.');};
     motionBrowser($('inline-motions'));
@@ -207,18 +215,7 @@ async function detail(){
         const first=recommendedMotions(candidateMotions(motions,variant,{query:state.motionQuery,pack:state.motionPack,label:state.motionLabel}),variant)[0];
         if(first)await applyMotion(first.motion);
       }
-    }catch(error){
-      if(signal.aborted)return;
-      const note=content.querySelector('.compatibility-note');
-      note.textContent=error.message;
-      const current=archivedRobotFinal(data.entities,selected.id,variant.id);
-      if(current){
-        const link=document.createElement('a');
-        link.href='#characters/'+encodeURIComponent(current.id);
-        link.textContent=current.name+' · '+finalLabel(current)+' 열기 ↗';
-        note.append(' ',link);
-      }
-    }
+    }catch(error){if(!signal.aborted){content.querySelector('.compatibility-note').textContent=error.message;}}
   }else if(tab==='review'&&(selected.mythicPet||selected.griffinCompanion||selected.farmCompanion)){
     content.innerHTML=selected.farmCompanion?farmReviewHTML(selected,variant):companionReviewHTML(selected);
   }else if(tab==='stages'&&selected.kidsTidebreak){

@@ -13,7 +13,7 @@ export function artModelLinks(item,entities){
     .sort((a,b)=>Number(!!b.factoryFinal)-Number(!!a.factoryFinal)||Number(!!b.factoryReview)-Number(!!a.factoryReview));
 }
 // Old robot variants refer to a former library location. Offer the registered final
-// separately on a failed preview, without replacing the requested file or variant.
+// alongside the original without replacing the requested file or variant.
 export function archivedRobotFinal(entities,id,variantId){
   const old=entities.find(e=>e.id===id);
   if(!old?.archivedRobot||old.factoryFinal||!old.variants.some(v=>v.id===variantId))return;
