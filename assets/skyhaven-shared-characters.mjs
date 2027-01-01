@@ -1,9 +1,11 @@
-import {publicPreview,unchartedMediaURL} from './skyhaven-uncharted-art.mjs?v=shared-npc-model-status';
+import {contentPack,publicPreview,unchartedMediaURL} from './skyhaven-uncharted-art.mjs?v=numbered-shared-packs';
+import {packLabel} from './skyhaven-library-state.mjs?v=numbered-packs';
 import {artMatchesEntity,preferredArtModel} from './skyhaven-production-art.mjs?v=shared-roster';
 import {finalLabel} from './skyhaven-factory-finals.mjs';
 import {reviewLabel} from './skyhaven-factory-reviews.mjs';
 
 const groups = ['SteampunkTown','해군 일반 전투원','해적 일반 전투원'];
+const sharedLabel=person=>person.skyhaven.group==='SteampunkTown'?packLabel('SteampunkTown'):contentPack(person).name;
 const skyhavenId = person=>'skyhaven:'+person.id;
 const shared = roster=>roster.characters.filter(p=>groups.includes(p.skyhaven?.group) && publicPreview(p));
 const imageStatus = art=>art?.status==='user-accepted'?'사용자 채택':art?.status==='review-art'?'검토용 원화':'제작 원화';
@@ -18,7 +20,7 @@ export function shareSkyhavenArt(archive,roster){
     const {name,group}=person.skyhaven, art=person.artwork, orig=art.fullbody||art.modeling;
     const original=galleryImage(orig);
     return {id:skyhavenId(person),assetId:skyhavenId(person),identityId:person.id,
-      name,pack:group,package:group,game:'skyhaven',kind:'character',
+      name,pack:group,package:group,contentPack:sharedLabel(person),game:'skyhaven',kind:'character',
       width:orig.width,height:orig.height,status:imageStatus(orig),
       approvalKind:orig.status==='user-accepted'?'accepted':'curated',
       version:person.production.version,reason:person.production.note,role:person.roleLabel,
@@ -35,7 +37,7 @@ export function sharedSkyhavenCards(roster){
     const p=person.production,model=publicPreview(person);
     const staticReview=p.publicationKind==='production-preview';
     return {id:skyhavenId(person),identityId:person.id,name:person.skyhaven.name,category:'characters',
-      group:person.skyhaven.group,game:'skyhaven',libraryScope:'skyhaven',origin:'Shared character preview',
+      group:person.skyhaven.group,contentPack:sharedLabel(person),game:'skyhaven',libraryScope:'skyhaven',origin:'Shared character preview',
       related:[],relatedCount:0,status:p.note,sharedPreview:true,
       cover:{url:unchartedMediaURL(person.artwork.fullbody||person.artwork.modeling)},
       aliases:[person.id,person.roleLabel,person.region],
@@ -66,7 +68,7 @@ export function includeSkyhavenInUncharted(roster,archive,entities,{factoryLooku
     const note=variant?(installed?'Skyhaven과 동일한 공개 모델입니다.':'공개 모델과 RPG_Lab 설치 모델의 SHA가 다릅니다.'):held?'의상 검수 중 · 원화 공개':lookupUnavailable?'Factory 목록을 불러오지 못했습니다. 원화와 흉상은 열 수 있습니다.':'Factory 공개 모델 연결 대기';
     characters.push({id:'skyhaven-'+slug+'-'+item.identityId.toLowerCase().replaceAll('_','-'),
       name,role:'npc',roleLabel:item.role,region,factionId:'',productionTrack:'full',
-      skyhaven:{name:item.name,group:item.pack},
+      sharedFromPack:item.pack,skyhaven:{name:item.name,group:item.pack},
       artwork:{modeling:modelArt,...(realistic?{realisticBust:realistic}:{})},production:{identityId:item.identityId,version:entity?.productionVersion||item.version,
         quality:entity?.quality||'SQ',status:variant?(entity.factoryFinal?finalLabel(entity):reviewLabel(entity)):held?'의상 검수 중':'설치 프리팹 확인',
         factoryLookupFailed:lookupUnavailable,

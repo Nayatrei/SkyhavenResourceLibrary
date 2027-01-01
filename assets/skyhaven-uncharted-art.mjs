@@ -1,3 +1,4 @@
+import {packLabel} from './skyhaven-library-state.mjs?v=numbered-packs';
 export const UNCHARTED_API='/comfy/skyhaven/api/library/uncharted-art';
 export const DK4_API='/comfy/skyhaven/api/library/dk4-art';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6,7 +7,8 @@ const modes={both:'함께 보기',cover:'Cover Art',bust:'Bust Mode',fullbody:'�
 const characterPacks=[{id:'pack-91',name:'91.Uncharted'},{id:'pack-92',name:'92.Military Pack'},
   {id:'pack-93',name:'93.Pirate Pack'},{id:'pack-94',name:'94.Elvish'},{id:'pack-95',name:'95.Dwarf'}];
 // Preserve the naval faction of each portrait, even when it belongs to the elf or dwarf series.
-function contentPack(person){
+export function contentPack(person){
+  if(person.sharedFromPack)return {name:packLabel(person.sharedFromPack)};
   if(person.id==='uc-troop-amazon-elf-deck-sailor'||person.id==='uc-troop-amazon-elf-marine')return characterPacks[3];
   if(person.id==='uc-troop-castile-gold-dwarf-boarder')return characterPacks[4];
   return characterPacks[person.role==='pirate'?2:person.role==='navy'?1:0];
